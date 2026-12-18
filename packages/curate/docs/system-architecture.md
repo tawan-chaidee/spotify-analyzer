@@ -296,17 +296,21 @@ Every command returns a uniform envelope with `nextActions` (on success) or `fix
 ```text
 spotify-curate auth login --client-id ID [--port 43821]
 spotify-curate auth status
+spotify-curate playlists [--limit 50]
 
 spotify-curate inspect <TARGET> [--source FILE] [--output FILE]
 spotify-curate enrich <TARGET> [--source FILE] [--sources all|tracks|albums|artists|...]
                [--limit N] [--budget N] [--refresh]
 spotify-curate cache clear [--scope tracks|albums|artists|all]
-spotify-curate analyze <TARGET> [--source FILE] [--output FILE]
-spotify-curate patch TRACK_ID [--tags a,b] [--year YYYY] [--summary TEXT] [--reason TEXT]
+spotify-curate analyze <TARGET> [--source FILE] [--output FILE] [--view full|summary|conflicts]
+spotify-curate patch TRACK_ID [--tags a,b] [--year YYYY] [--summary TEXT] [--by user|llm] [--reason TEXT]
 
 spotify-curate create-playlist --name NAME --source FILE --order FILE [--description TEXT] [--yes]
-spotify-curate reorder PLAYLIST_ID --order FILE [--view moves|final] [--yes]
-spotify-curate restore PLAYLIST_ID --backup FILE [--yes]
+spotify-curate add-tracks PLAYLIST_ID --tracks ID1,ID2 [--position N] [--yes]
+spotify-curate remove-tracks PLAYLIST_ID --tracks ID1,ID2 [--yes]
+spotify-curate edit-playlist PLAYLIST_ID [--name NAME] [--description TEXT] [--public true|false] [--yes]
+spotify-curate reorder PLAYLIST_ID --order FILE [--source FILE] [--view moves|final] [--yes]
+spotify-curate restore PLAYLIST_ID --backup FILE [--source FILE] [--yes]
 ```
 
 ---
@@ -328,3 +332,20 @@ spotify-curate restore PLAYLIST_ID --backup FILE [--yes]
 - **MCP Server Surface:** Add a thin `src/app/mcp.ts` exposing the exact same `workflows.ts` functions over stdio MCP.
 - **Golden Edge-Case Eval Harness:** Curate 10–15 tricky tracks (`Musketeers`, `Season Five`, `Sheranut`, `J Jetrin`, `Peacemaker` OST, `Slot Machine`) as a regression suite for collectors and `analyzer/`.
 - **Local Audio Analysis:** Optional `ffmpeg` spectral brightness + dynamic range pass over cached 30s Deezer previews for objective sonic energy on obscure tracks.
+
+---
+
+## 9. Why This Architecture Works (Design Rationale)
+
+Most "AI playlist" tools fail because they ask an LLM to fetch raw APIs, track dozens of opaque IDs, compute move indices, and guess song vibes from titles alone. `spotify-curate` works reliably in practice because of four deliberate choices:
+
+1. **Strict Split Between "Facts" and "Taste" (`Deterministic Harness + LLM`):**
+   TypeScript owns 100% of deterministic work—OAuth, parallel multi-source collection, caching, loudness math, Zod permutation checks, LIS minimal moves, pre-write backups, and post-write verification. The LLM only does what LLMs excel at: subjective sequencing, narrative arcs, and resolving flagged metadata conflicts.
+2. **High-Signal, Low-Noise Context Engineering:**
+   Every field in `AnalysisPack` earns its tokens—playlist-relative `intensity` (`soft` / `mid` / `loud`) prevents abrupt loudness whiplash; multi-source tags + sibling auto-patching resolve missing storefront genres; chorus-aware `lyricArc` + Thai/English TF-IDF `motifs` capture emotional themes without dumping full lyric sheets. Dropping noisy metadata (`topAffinity`, `artistRole`, redundant `era`) keeps an entire 76–100+ track playlist small enough for holistic reasoning.
+3. **Safe Transactional Math (`LIS + Optimistic Locking`):**
+   Rather than deleting and re-adding tracks (which destroys `added_at` timestamps and risks partial data loss), Longest Increasing Subsequence + contiguous block moves reorder playlists in minimal range-move API calls—guarded by Spotify's `snapshot_id`, backed up beforehand, and verified track-by-track afterward.
+4. **Resilient Caching & Approval-Gated Guardrails:**
+   Per-source 30-day caching with typed `Result<T, E>` errors ensures transient upstream rate limits (`429`) or timeouts never abort a batch or poison the cache. Dry-run-by-default commands, `--yes` gating, and automatic `undoCommand` / `restore` paths make experimentation safe.
+
+> **In one sentence:** *An LLM is a great DJ—as long as you hand it a well-labeled crate of records and a safe mixer instead of asking it to wire the sound system itself.*
