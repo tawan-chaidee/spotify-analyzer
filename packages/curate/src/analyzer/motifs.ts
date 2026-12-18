@@ -64,6 +64,38 @@ const STOPWORDS = new Set([
   "all",
   "out",
   "one",
+  "his",
+  "her",
+  "him",
+  "she",
+  "they",
+  "them",
+  "their",
+  "been",
+  "into",
+  "about",
+  "what",
+  "when",
+  "where",
+  "will",
+  "would",
+  "could",
+  "should",
+  "there",
+  "here",
+  "more",
+  "some",
+  "than",
+  "then",
+  "very",
+  "well",
+  "we'll",
+  "i'm",
+  "i've",
+  "don't",
+  "can't",
+  "won't",
+  "you're",
 ]);
 
 const WORD_SEGMENTER = new Intl.Segmenter("th", { granularity: "word" });
@@ -89,7 +121,7 @@ function tokenizeLyrics(plainLyrics: string): string[] {
 
 export function computePlaylistMotifs(
   tracksWithLyrics: Array<{ trackId: string; plainLyrics: string }>,
-  limit = 5,
+  limit = 10,
 ): Map<string, string[]> {
   const docs = tracksWithLyrics.map(({ trackId, plainLyrics }) => {
     const tokens = tokenizeLyrics(plainLyrics);
