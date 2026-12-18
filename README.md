@@ -71,6 +71,19 @@ npm run verify                          # Build core + run all 74 automated test
 
 ## Engineering Highlights
 
+```text
+                       ┌──────────────────────────────────────┐
+                       │         @spotify-suite/core          │
+                       │  Web Crypto PKCE · Spotify HTTP · URL │
+                       └──────────┬────────────────┬──────────┘
+                                  │                │
+          ┌───────────────────────▼──┐          ┌──▼────────────────────────────┐
+          │   apps/web (Production)  │          │ packages/curate (Experimental)│
+          │ Svelte 5 · Vite · Static │          │ Agent-First CLI · SKILL.md    │
+          │ Charts · Exports · Share │          │ Enrich · Analyze · Safe Write │
+          └──────────────────────────┘          └───────────────────────────────┘
+```
+
 - **Shared Browser + Node Core (`packages/core`):** Zero-dependency Web Crypto PKCE (S256) and host-pinned `createSpotifyHttp` (401 refresh retry, 429 handling).
 - **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors (`LRCLIB`, `iTunes`, `Deezer`, `Wikipedia`), concurrency-safe 30-day per-source cache + patch overlay, Thai/English TF-IDF + chorus extraction.
 - **Non-Destructive Transactional Writes:** LIS + contiguous block moves with Spotify `snapshot_id` locking, pre-write backups, and post-write track-ID verification.
