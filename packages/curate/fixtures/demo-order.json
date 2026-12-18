@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "playlistId": "demo-playlist",
+  "baseSnapshotId": "demo-snapshot-001",
+  "desiredOrder": [4, 0, 2, 1, 3]
+}

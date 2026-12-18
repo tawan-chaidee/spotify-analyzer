@@ -1,0 +1,289 @@
+import { z } from "zod";
+
+export const RawPlaylistItemSchema = z
+  .object({
+    position: z.number().int().nonnegative(),
+    trackId: z.string().optional().default(""),
+    uri: z.string().optional().default(""),
+    type: z.string().optional().default("track"),
+    name: z.string().optional().default("Unavailable item"),
+    durationMs: z.coerce.number().optional().default(0),
+    explicit: z.boolean().optional().default(false),
+    discNumber: z.coerce.number().optional().default(0),
+    trackNumber: z.coerce.number().optional().default(0),
+    artistIds: z.array(z.string()).optional().default([]),
+    artists: z.array(z.string()).optional(),
+    artistNames: z.array(z.string()).optional(),
+    albumId: z.string().optional().default(""),
+    albumName: z.string().optional().default(""),
+    albumType: z.string().optional().default(""),
+    albumImageUrl: z.string().optional().default(""),
+    albumUrl: z.string().optional().default(""),
+    releaseDate: z.string().optional().default(""),
+    releaseDatePrecision: z.string().optional().default(""),
+    addedAt: z.string().optional().default(""),
+    addedBy: z.string().optional().default(""),
+    isrc: z.string().optional().default(""),
+    isPlayable: z.boolean().nullable().optional().default(null),
+    isLocal: z.boolean().optional().default(false),
+    spotifyUrl: z.string().optional().default(""),
+    availableMarketCount: z.coerce.number().optional().default(0),
+  })
+  .transform((item) => {
+    const resolvedArtists = item.artistNames?.length ? item.artistNames : (item.artists ?? []);
+    return {
+      position: item.position,
+      trackId: item.trackId,
+      uri: item.uri,
+      type: item.type,
+      name: item.name,
+      durationMs: Number.isFinite(item.durationMs) ? item.durationMs : 0,
+      explicit: Boolean(item.explicit),
+      discNumber: Number.isFinite(item.discNumber) ? item.discNumber : 0,
+      trackNumber: Number.isFinite(item.trackNumber) ? item.trackNumber : 0,
+      artistIds: item.artistIds,
+      artists: resolvedArtists,
+      albumId: item.albumId,
+      albumName: item.albumName,
+      albumType: item.albumType,
+      albumImageUrl: item.albumImageUrl,
+      albumUrl: item.albumUrl,
+      releaseDate: item.releaseDate,
+      releaseDatePrecision: item.releaseDatePrecision,
+      addedAt: item.addedAt,
+      addedBy: item.addedBy,
+      isrc: item.isrc,
+      isPlayable: item.isPlayable,
+      isLocal: Boolean(item.isLocal),
+      spotifyUrl: item.spotifyUrl,
+      availableMarketCount: Number.isFinite(item.availableMarketCount)
+        ? item.availableMarketCount
+        : 0,
+    };
+  });
+
+export type PlaylistItem = z.output<typeof RawPlaylistItemSchema>;
+
+export const PlaylistMetadataSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().optional().default("Untitled playlist"),
+  ownerId: z.string().optional().default(""),
+  snapshotId: z.string().min(1),
+});
+
+export type PlaylistMetadata = z.output<typeof PlaylistMetadataSchema>;
+
+export const PlaylistDocumentSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    playlist: PlaylistMetadataSchema,
+    items: z.array(RawPlaylistItemSchema),
+  })
+  .superRefine((doc, ctx) => {
+    const seen = new Set<number>();
+    for (const item of doc.items) {
+      if (seen.has(item.position)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Duplicate item position ${item.position}.`,
+        });
+        return;
+      }
+      seen.add(item.position);
+    }
+    const sorted = [...doc.items].sort((a, b) => a.position - b.position);
+    for (let i = 0; i < sorted.length; i += 1) {
+      if (sorted[i].position !== i) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Playlist positions must be contiguous from zero.",
+        });
+        return;
+      }
+    }
+  })
+  .transform((doc) => ({
+    ...doc,
+    items: [...doc.items].sort((a, b) => a.position - b.position),
+  }));
+
+export type PlaylistDocument = z.output<typeof PlaylistDocumentSchema>;
+
+export const ReorderPlanSchema = z.object({
+  schemaVersion: z.literal(1),
+  playlistId: z.string().min(1),
+  baseSnapshotId: z.string().min(1),
+  desiredOrder: z.array(z.number().int().nonnegative()),
+});
+
+export type ReorderPlan = z.output<typeof ReorderPlanSchema>;
+
+export const ConfidenceSchema = z.enum(["high", "medium-high", "medium", "low"]);
+export type Confidence = z.output<typeof ConfidenceSchema>;
+
+export const TrackSignalsSchema = z.object({
+  plainLyrics: z.string().optional(),
+  genre: z.string().optional(),
+  releaseDate: z.string().optional(),
+  bpm: z.number().positive().nullable().optional(),
+  gain: z.number().nullable().optional(),
+  previewUrl: z.string().optional(),
+  summary: z.string().nullable().optional(),
+});
+export type TrackSignals = z.output<typeof TrackSignalsSchema>;
+
+export const AlbumSignalsSchema = z.object({
+  label: z.string().optional(),
+  recordType: z.string().optional(),
+  totalTracks: z.number().int().positive().nullable().optional(),
+  genre: z.string().optional(),
+  copyright: z.string().optional(),
+  releaseDate: z.string().optional(),
+  appleMusicUrl: z.string().optional(),
+  deezerUrl: z.string().optional(),
+});
+export type AlbumSignals = z.output<typeof AlbumSignalsSchema>;
+
+export const ArtistSignalsSchema = z.object({
+  tags: z.array(z.string()).optional(),
+  description: z.string().optional(),
+  extract: z.string().optional(),
+  wikidataId: z.string().optional(),
+  title: z.string().optional(),
+  lang: z.string().optional(),
+});
+export type ArtistSignals = z.output<typeof ArtistSignalsSchema>;
+
+export const SourceRecordSchema = z.object({
+  source: z.string().min(1),
+  fetchedAt: z.string(),
+  confidence: ConfidenceSchema.optional(),
+  data: z.record(z.string(), z.unknown()),
+});
+export type SourceRecord = z.output<typeof SourceRecordSchema>;
+
+export const CachedEntitySchema = z.object({
+  id: z.string().min(1),
+  sources: z.record(z.string(), SourceRecordSchema),
+});
+export type CachedEntity = z.output<typeof CachedEntitySchema>;
+
+export const TrackPatchSchema = z.object({
+  trackId: z.string().min(1),
+  tags: z.array(z.string()).optional(),
+  year: z.number().int().positive().optional(),
+  summary: z.string().optional(),
+  source: z.enum(["user", "llm", "auto"]).default("user"),
+  reason: z.string().optional().default(""),
+  updatedAt: z.string(),
+});
+export type TrackPatch = z.output<typeof TrackPatchSchema>;
+
+export const ConflictSchema = z.object({
+  trackId: z.string(),
+  position: z.number().int().nonnegative(),
+  trackName: z.string(),
+  artist: z.string(),
+  kind: z.enum(["tag-conflict", "missing-tags", "missing-lyrics", "compilation-year-skew"]),
+  detail: z.string(),
+  autoPatched: z.boolean().default(false),
+});
+export type Conflict = z.output<typeof ConflictSchema>;
+
+export const LyricArcSchema = z.object({
+  opening: z.string(),
+  chorus: z.string().nullable(),
+  closing: z.string().nullable(),
+});
+export type LyricArc = z.output<typeof LyricArcSchema>;
+
+export interface AnalyzedTrack {
+  position: number;
+  trackId: string;
+  name: string;
+  artists: string[];
+  year: number | null;
+  album: {
+    id: string;
+    name: string;
+    type: string;
+    trackNumber: number | null;
+    label?: string;
+  } | null;
+  tags: {
+    patch?: string[];
+    track?: string;
+    album?: string;
+    artist?: string[];
+  };
+  audio?: {
+    bpm?: number;
+    intensity?: "soft" | "mid" | "loud";
+  };
+  motifs?: string[];
+  lyricArc: LyricArc | null;
+  summary?: string;
+  refs: {
+    spotifyUrl: string;
+  };
+}
+
+export interface AnalysisPack {
+  schemaVersion: 1;
+  kind: "playlist-analysis";
+  playlist: PlaylistMetadata;
+  manifest: {
+    totalTracks: number;
+    taggedTracks: number;
+    lyricsTracks: number;
+    summarizedTracks: number;
+    patchedTracks: number;
+    bpmCount: number;
+    intensityCount: number;
+    totalAlbums: number;
+    labeledAlbums: number;
+    usableArtists: number;
+    totalCreditedArtists: number;
+    unresolvedConflicts: number;
+  };
+  stats: {
+    totalTracks: number;
+    uniquePrimaryArtists: number;
+    uniqueCreditedArtists: number;
+    uniqueAlbums: number;
+    topArtistsByCount: Array<{ name: string; count: number }>;
+    eras: Record<string, number>;
+    tags: Record<string, number>;
+  };
+  artists: Record<
+    string,
+    {
+      id: string;
+      name: string;
+      trackCount: number;
+      tags: string[];
+      confidence: Confidence | null;
+    }
+  >;
+  albums: Record<
+    string,
+    {
+      id: string;
+      name: string;
+      artist: string;
+      type: string;
+      releaseDate: string;
+      totalTracks: number | null;
+      label: string;
+      genre: string;
+      trackCount: number;
+      refs: {
+        spotifyUrl: string;
+        appleMusicUrl: string;
+        deezerUrl: string;
+      };
+    }
+  >;
+  items: AnalyzedTrack[];
+  conflicts: Conflict[];
+}

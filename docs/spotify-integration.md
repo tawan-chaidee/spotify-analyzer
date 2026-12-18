@@ -1,24 +1,35 @@
 # Spotify Integration
 
-Last verified: 2026-11-21 · Application version: 0.4.0
+Last verified: 2026-12-19 · Monorepo (`@spotify-suite/core` 0.1.0 · `@spotify-suite/web` 0.5.2 · `spotify-curate` 0.2.0)
 
-## Overview
+## Shared Core (`@spotify-suite/core`)
 
-All Spotify communication happens directly between the browser and Spotify.
+Both `apps/web` (Browser) and `packages/curate` (Node 22+ CLI) share their Spotify PKCE OAuth math and HTTP transport from `packages/core`:
+
+- `packages/core/src/pkce.ts` — Web Crypto `createPkceVerifier`, `computePkceChallenge`, `buildSpotifyAuthorizeUrl`, `exchangeSpotifyAuthCode`, `refreshSpotifyAccessToken`.
+- `packages/core/src/http.ts` — `createSpotifyHttp` (host-pinning credential guard, single `401` token-refresh retry, configurable `429` retry-after handling) and `SpotifyApiError`.
+- `packages/core/src/urls.ts` — Shared Spotify API/OAuth/web URL constants and `spotifyWebUrl`.
+
+Only token storage and callback handling differ per runtime (`localStorage`/`sessionStorage` + browser redirect in `apps/web/src/services/auth.ts`; `~/.config/spotify-reorder/session.json` + local `127.0.0.1` HTTP server in `packages/curate/src/spotify/auth.ts`).
+
+## Web App Overview (`apps/web`)
+
+All web Spotify communication happens directly between the browser and Spotify.
 There is no API proxy on Cloudflare.
 
 ```text
 Svelte UI
-  → SpotifySession / SpotifyClient
+  → SpotifySession / SpotifyClient (apps/web/src/api/spotify/client.ts)
+  → @spotify-suite/core (createSpotifyHttp + PKCE)
   → https://accounts.spotify.com
   → https://api.spotify.com/v1
 ```
 
-The public `SpotifyClient` interface in `src/api/spotify/client.ts` is implemented
+The public `SpotifyClient` interface in `apps/web/src/api/spotify/client.ts` is implemented
 twice:
 
-- Live Spotify HTTP client
-- Deterministic fixture client in `src/mocks/spotify-client.ts`
+- Live Spotify HTTP client (backed by `createSpotifyHttp` from `@spotify-suite/core`)
+- Deterministic fixture client in `apps/web/src/mocks/spotify-client.ts`
 
 This boundary keeps UI and ranking logic independent from the data source.
 

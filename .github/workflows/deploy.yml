@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "apps/web/**"
+      - "packages/core/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +22,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and deploy
+    name: Verify, build, and deploy web app
     runs-on: ubuntu-latest
 
     steps:
@@ -54,19 +60,24 @@ jobs:
         if: steps.cloudflare.outputs.configured == 'true'
         run: npm ci
 
-      - name: Build
+      - name: Verify all workspaces
+        if: steps.cloudflare.outputs.configured == 'true'
+        run: npm run verify
+
+      - name: Build production web bundle
         if: steps.cloudflare.outputs.configured == 'true'
         env:
           VITE_DATA_SOURCE: live
           VITE_SPOTIFY_CLIENT_ID: ${{ vars.VITE_SPOTIFY_CLIENT_ID }}
           VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
-        run: npm run build
+        run: npm run build:core && npm run build:web
 
-      - name: Deploy
+      - name: Deploy to Cloudflare Workers
         if: steps.cloudflare.outputs.configured == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/web
           command: deploy
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}

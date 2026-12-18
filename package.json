@@ -1,41 +1,25 @@
 {
-  "name": "spotify-analyzer",
-  "version": "0.5.2",
+  "name": "spotify-suite",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "dev:demo": "vite --mode demo",
-    "dev:mock": "npm run dev:demo",
-    "dev:mock-auth": "vite --mode mock-auth",
-    "mock:art": "node scripts/generate-mock-art.mjs",
-    "mock:fixture": "node scripts/generate-mock-fixture.mjs && npm run mock:art",
-    "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
-    "build:demo": "svelte-check --tsconfig ./tsconfig.json && vite build --mode demo",
-    "build:mock": "npm run build:demo",
-    "preview": "vite preview",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run test && vite build"
+    "dev:web": "npm -w @spotify-suite/web run dev",
+    "dev:curate": "npm -w spotify-curate run dev --",
+    "build:core": "npm -w @spotify-suite/core run build",
+    "build:web": "npm -w @spotify-suite/web run build",
+    "build:curate": "npm -w spotify-curate run build",
+    "test:core": "npm -w @spotify-suite/core run test",
+    "test:web": "npm -w @spotify-suite/web run check",
+    "test:curate": "npm -w spotify-curate run verify",
+    "eval:agent": "npm -w spotify-curate run eval:agent",
+    "verify": "npm run build:core && npm run test:core && npm run test:web && npm run test:curate"
   },
-  "devDependencies": {
-    "@playwright/test": "^1.64.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@testing-library/svelte": "^5.4.2",
-    "@testing-library/user-event": "^14.6.8",
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.0.5",
-    "happy-dom": "^21.0.4",
-    "svelte": "^5.57.3",
-    "svelte-check": "^4.7.8",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5",
-    "wrangler": "^4.156.1"
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

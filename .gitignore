@@ -26,7 +26,8 @@ logs/
 
 # Local application state
 .spotify-tokens.json
-tests/fixtures/local/
+.spotify-reorder/
+**/tests/fixtures/local/
 /data/
 /exports/
 /.data/

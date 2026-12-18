@@ -1,3 +1,4 @@
+import { createSpotifyHttp, SpotifyApiError } from "@spotify-suite/core";
 import type {
   Artist,
   ListeningType,
@@ -24,18 +25,7 @@ import type {
   SpotifyUserDto,
 } from "./types";
 
-const API_URL = "https://api.spotify.com/v1";
-
-export class SpotifyApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly retryAfter?: string,
-  ) {
-    super(message);
-    this.name = "SpotifyApiError";
-  }
-}
+export { SpotifyApiError };
 
 export interface SpotifyClient {
   getTopTracks(range: TimeRange, limit: number): Promise<Track[]>;
@@ -54,25 +44,14 @@ export function createSpotifyClient({
   getAccessToken,
   fetchImpl = fetch,
 }: SpotifyClientDependencies): SpotifyClient {
-  async function request<T>(path: string, retry = true): Promise<T> {
-    const accessToken = await getAccessToken();
-    const response = await fetchImpl(`${API_URL}${path}`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
+  const http = createSpotifyHttp({
+    getAccessToken,
+    fetchImpl,
+    maxRateLimitRetries: 0,
+  });
 
-    if (response.status === 401 && retry) {
-      const refreshed = await getAccessToken(true);
-      const retryResponse = await fetchImpl(`${API_URL}${path}`, {
-        headers: {
-          Authorization: `Bearer ${refreshed}`,
-        },
-      });
-      return parseResponse<T>(retryResponse);
-    }
-
-    return parseResponse<T>(response);
+  function request<T>(path: string): Promise<T> {
+    return http.request<T>(path);
   }
 
   async function getTop(
@@ -148,24 +127,4 @@ export function createSpotifyClient({
         .filter((track): track is PlaylistTrack => Boolean(track));
     },
   };
-}
-
-async function parseResponse<T>(response: Response): Promise<T> {
-  if (response.status === 429) {
-    const retryAfter = response.headers.get("Retry-After") || "a moment";
-    throw new SpotifyApiError(
-      `Spotify rate limit reached. Try again in ${retryAfter} seconds.`,
-      response.status,
-      retryAfter,
-    );
-  }
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new SpotifyApiError(
-      data.error?.message || `Spotify request failed (${response.status}).`,
-      response.status,
-    );
-  }
-  return data as T;
 }
