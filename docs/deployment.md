@@ -1,158 +1,76 @@
-# Deployment
+# Deployment & Release Automation
 
-Last verified: 2026-11-21 · Application version: 0.5.2
+Last verified: 2026-12-19 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
 
-## Deployment model
+## 1. Web App Deployment (`apps/web` → Cloudflare Workers)
 
-Spotify Top Explorer builds to static HTML, CSS, and JavaScript. Cloudflare
-Workers serves those assets. There is no Worker API entry point, database,
-session service, or server-side Spotify token exchange.
+Spotify Top Explorer (`apps/web`) builds to static HTML, CSS, and JavaScript. Cloudflare Workers serves those assets from `apps/web/dist/`. There is no Worker API entry point, database, session service, or server-side Spotify token exchange.
 
 ```text
-GitHub main
-  → GitHub Actions
+GitHub main (changes in apps/web/** or packages/core/**)
+  → GitHub Actions (.github/workflows/deploy.yml)
   → npm ci
-  → npm run build
-  → wrangler deploy
+  → npm run verify
+  → npm run build:core && npm run build:web
+  → wrangler deploy (workingDirectory: apps/web)
   → Cloudflare Worker static assets
 ```
 
-Production:
+Production URL: `https://spotify-analyzer.tawan-jhaidee.workers.dev/`
 
-```text
-https://spotify-analyzer.tawan-jhaidee.workers.dev/
+### Local development (`apps/web`)
+
+```bash
+npm install
+npm run dev:web
 ```
 
-## Local development
-
-```text
-npm ci
-npm run dev
-```
-
-Default local URL:
-
-```text
-http://127.0.0.1:8000/
-```
-
-Spotify callback:
-
-```text
-http://127.0.0.1:8000/callback
-```
-
-If the port changes, register the matching callback in the Spotify Developer
-Dashboard.
-
-## Runtime profiles
+- Local URL: `http://127.0.0.1:8000/`
+- Local Spotify callback: `http://127.0.0.1:8000/callback`
 
 | Command | Application mode | Data | Auth |
 | --- | --- | --- | --- |
-| `npm run dev` | Live | Spotify Web API | Real PKCE |
-| `npm run dev:demo` | Demo | Synthetic fixtures | None |
-| `npm run dev:mock-auth` | Mock auth | Synthetic fixtures | Browser mock |
+| `npm run dev:web` | Live | Spotify Web API | Real PKCE |
+| `npm -w @spotify-suite/web run dev:demo` | Demo | Synthetic fixtures | None |
+| `npm -w @spotify-suite/web run dev:mock-auth` | Mock auth | Synthetic fixtures | Browser mock |
 
-`npm run dev:mock` aliases the fixture demo for backwards compatibility.
+### Build output & Wrangler config
 
-## Build output
+- Vite writes the deployable bundle to `apps/web/dist/`.
+- Live builds strip `test-fixtures/` from `dist/`.
+- `apps/web/wrangler.jsonc` configures worker name `spotify-analyzer`, assets `./dist`, and SPA fallback.
+- `apps/web/.env.example` documents `VITE_SPOTIFY_CLIENT_ID` (public) and `VITE_SITE_URL`.
 
-Vite writes the deployable bundle to:
+---
 
-```text
-dist/
+## 2. CLI & Core Publishing (`packages/curate` + `packages/core` → npm)
+
+`packages/curate` (experimental) and `packages/core` are published independently of the Svelte web app so CLI/skill users never install Svelte, Vite, or Playwright.
+
+- Workflow: `.github/workflows/publish-curate.yml`
+- Triggers:
+  - Push tag `curate-v*` (e.g. `git tag curate-v0.2.0 && git push --tags`)
+  - Manual `workflow_dispatch` (defaults to `dry_run: true`)
+- Steps: `npm ci` → `npm run verify` → `npm publish --access public` for `@spotify-suite/core` and `spotify-curate` (skipped cleanly if `NPM_TOKEN` is not configured) → auto-generated GitHub Release on tags.
+
+---
+
+## 3. GitHub Actions Summary
+
+| Workflow | Trigger | Required Secrets / Vars |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | Push to `main`, PRs | None |
+| `.github/workflows/deploy.yml` | Push to `main` (`apps/web/**`, `packages/core/**`) or manual | Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` · Vars: `VITE_SPOTIFY_CLIENT_ID`, `VITE_SITE_URL` |
+| `.github/workflows/publish-curate.yml` | Tag `curate-v*` or manual | Secret: `NPM_TOKEN` (optional; skips npm publish if unset) |
+
+---
+
+## 4. Release Validation & Rollback
+
+```bash
+npm run verify                          # 74 automated tests (core + web + curate)
+npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regression specs
+npm run eval:agent                      # Optional live multi-turn DeepSeek evals (4 journeys)
 ```
 
-Live builds remove `test-fixtures/` from the output so production does not ship
-the mock Spotify API dataset.
-
-`wrangler.jsonc` configures:
-
-```text
-Worker name: spotify-analyzer
-Assets directory: ./dist
-SPA fallback: enabled
-```
-
-## Environment variables
-
-`.env.example` documents the public variables:
-
-```text
-VITE_SPOTIFY_CLIENT_ID
-VITE_SITE_URL
-```
-
-`VITE_SPOTIFY_CLIENT_ID` enables Owner Access. It is a public browser value and
-must never contain a Client Secret.
-
-`VITE_SITE_URL` adds canonical metadata, sitemap output, and robots output.
-
-Additional build-time values are defined by `vite.config.ts`:
-
-```text
-__APP_MODE__
-__AUTH_SOURCE__
-__DATA_SOURCE__
-```
-
-## GitHub Actions
-
-Workflow:
-
-```text
-.github/workflows/deploy.yml
-```
-
-Triggers:
-
-- Push to `main`
-- Manual workflow dispatch
-
-Required repository secrets:
-
-```text
-CLOUDFLARE_API_TOKEN
-CLOUDFLARE_ACCOUNT_ID
-```
-
-Required repository variables:
-
-```text
-VITE_SPOTIFY_CLIENT_ID
-VITE_SITE_URL
-```
-
-The workflow skips deployment with a notice when required values are absent.
-This keeps forks buildable without Cloudflare credentials.
-
-## Release validation
-
-Run before pushing a release:
-
-```text
-npm run check
-npm run test:e2e
-```
-
-Expected current coverage:
-
-```text
-54 unit/component tests
-19 Playwright tests
-Production build
-Desktop and mobile visual baselines
-```
-
-After deployment, verify:
-
-1. The GitHub Actions deployment run succeeds.
-2. Production responds with HTTP 200.
-3. The deployed OAuth redirect URI is registered in Spotify.
-4. Existing users reconnect if new Spotify scopes were introduced.
-
-## Rollback
-
-Revert the production commit on `main` and push the revert. GitHub Actions will
-rebuild and deploy the previous application behavior. Spotify data remains in
-the browser and is not affected by an application rollback.
+To roll back production web, revert the commit on `main` and push—GitHub Actions rebuilds and redeploys automatically. User Spotify tokens live in the browser and are unaffected by rollbacks.

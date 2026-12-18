@@ -1,10 +1,16 @@
+import {
+  computePkceChallenge,
+  createPkceVerifier,
+  DEFAULT_SPOTIFY_AUTHORIZE_URL,
+  DEFAULT_SPOTIFY_TOKEN_URL,
+} from "@spotify-suite/core";
 import type {
   StoredSpotifyAuth,
   StoredSpotifyAuthWithPersistence,
 } from "../models/auth";
 
-const AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
-const TOKEN_URL = "https://accounts.spotify.com/api/token";
+const AUTHORIZE_URL = DEFAULT_SPOTIFY_AUTHORIZE_URL;
+const TOKEN_URL = DEFAULT_SPOTIFY_TOKEN_URL;
 const TOKEN_KEY = "spotify-top-explorer-token";
 export const AUTH_TOKEN_STORAGE_KEY = TOKEN_KEY;
 const VERIFIER_KEY = "spotify-top-explorer-verifier";
@@ -40,23 +46,8 @@ export interface AuthService {
   completeLogin(params: URLSearchParams): Promise<void>;
 }
 
-function randomString(length: number): string {
-  const alphabet =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  const values = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(values, (value) => alphabet[value % alphabet.length]).join(
-    "",
-  );
-}
-
-async function codeChallenge(verifier: string): Promise<string> {
-  const bytes = new TextEncoder().encode(verifier);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replace(/=/g, "")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-}
+const randomString = createPkceVerifier;
+const codeChallenge = computePkceChallenge;
 
 export function appPath(): string {
   const path = window.location.pathname;

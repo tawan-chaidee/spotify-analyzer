@@ -1,0 +1,41 @@
+{
+  "name": "spotify-curate",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent-first CLI and deterministic context harness for AI-assisted Spotify playlist curation.",
+  "bin": {
+    "spotify-curate": "./dist/app/cli.js",
+    "spotify-reorder": "./dist/app/cli.js"
+  },
+  "files": [
+    "dist",
+    ".agents",
+    "README.md"
+  ],
+  "scripts": {
+    "dev": "node src/app/cli.ts",
+    "build": "tsc && node -e \"import('node:fs').then(fs => fs.chmodSync('dist/app/cli.js', 0o755))\"",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test test/unit/*.test.ts",
+    "pretest": "npm run build",
+    "test": "node --test test/unit/*.test.ts test/integration/*.test.ts",
+    "lint": "biome check src test evals",
+    "format": "biome check --write src test evals",
+    "eval:agent": "node --env-file=.env evals/runner.ts",
+    "verify": "npm run lint && npm run typecheck && npm test"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dependencies": {
+    "@spotify-suite/core": "*",
+    "citty": "^0.2.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

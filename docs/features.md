@@ -1,8 +1,8 @@
-# Feature Map
+# Feature Map (`apps/web`)
 
-Last verified: 2026-11-21 · Application version: 0.4.0
+Last verified: 2026-12-19 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0)
 
-This map connects user-visible behavior to implementation and test locations.
+This map connects user-visible web behavior to implementation and test locations under `apps/web/` (shared Spotify PKCE & HTTP transport live in `packages/core/`).
 
 | Feature | Current behavior | Primary source | Verification |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ This map connects user-visible behavior to implementation and test locations.
 | Shared dashboard | Opens the dashboard read-only without Spotify authentication | `src/App.svelte`, `src/pages/dashboard/DashboardPage.svelte` | `e2e/share.spec.ts` |
 | Deterministic demo | Serves synthetic Spotify API data and artwork without credentials | `src/mocks/spotify-client.ts`, `public/test-fixtures/`, `scripts/` | `e2e/app.spec.ts`, `e2e/oauth.spec.ts` |
 | Responsive visual system | Shared Svelte components and Spotify-aligned theme for desktop and mobile | `src/ui/components/`, `src/pages/`, `src/style.css`, `src/ui/styles.ts` | `e2e/visual.spec.ts` |
-| Static deployment | Builds with Vite and deploys static assets through Cloudflare Workers | `.github/workflows/deploy.yml`, `wrangler.jsonc` | GitHub Actions production run |
+| Static deployment | Builds with Vite and deploys static assets through Cloudflare Workers | `.github/workflows/deploy.yml`, `apps/web/wrangler.jsonc` | GitHub Actions production run |
 
 ## Shared UI components
 

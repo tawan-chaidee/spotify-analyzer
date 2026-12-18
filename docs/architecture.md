@@ -1,8 +1,18 @@
 # Architecture
 
-Last verified: 2026-11-21 · Application version: 0.5.2
+Last verified: 2026-12-19 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
 
-## System context
+## Monorepo & Shared Core
+
+The repository is an npm workspaces monorepo with three packages:
+
+| Workspace | Runtime | Responsibility |
+| --- | --- | --- |
+| `packages/core` (`@spotify-suite/core`) | Browser + Node 22+ | Web Crypto PKCE helpers, Spotify URL constants, and `createSpotifyHttp` transport |
+| `apps/web` (`@spotify-suite/web`) | Browser (Cloudflare Workers static assets) | Production Svelte 5 listening & playlist explorer |
+| `packages/curate` (`spotify-curate`) | Node 22+ CLI + Agent Skill | Experimental AI-agent playlist curation CLI & deterministic harness ([architecture](../packages/curate/docs/system-architecture.md)) |
+
+## Web System Context (`apps/web`)
 
 Spotify Top Explorer is a static browser application. It does not own,
 aggregate, proxy, or persist Spotify data on an application server.
@@ -49,7 +59,7 @@ store in the deployed application.
 
 ## Application bootstrap
 
-`src/App.svelte` owns top-level routing between three states:
+`apps/web/src/App.svelte` owns top-level routing between three states:
 
 ```text
 booting
@@ -60,17 +70,17 @@ booting
 ```
 
 The initial `booting` state prevents the connection page from flashing before a
-stored session is checked. `src/pages/LoadingPage.svelte` renders during this
+stored session is checked. `apps/web/src/pages/LoadingPage.svelte` renders during this
 phase.
 
 ## Page boundaries
 
 ```text
-src/pages/auth/        Authentication and BYO Spotify setup
-src/pages/dashboard/   Listening and playlist dashboard composition
-src/pages/LoadingPage  Startup state
-src/shell/             Shared page layout and visual header
-src/ui/components/     Reusable presentation primitives
+apps/web/src/pages/auth/        Authentication and BYO Spotify setup
+apps/web/src/pages/dashboard/   Listening and playlist dashboard composition
+apps/web/src/pages/LoadingPage  Startup state
+apps/web/src/shell/             Shared page layout and visual header
+apps/web/src/ui/components/     Reusable presentation primitives
 ```
 
 `App.svelte` selects the page and connects controllers to page callbacks.

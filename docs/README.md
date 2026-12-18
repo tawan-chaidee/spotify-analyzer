@@ -1,41 +1,42 @@
 # Documentation Guide
 
-Last verified: 2026-11-21 · Application version: 0.4.0
+Last verified: 2026-12-19 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
 
 Start with the document that matches the area being changed.
 
 | Task | Read |
 | --- | --- |
-| Run or configure the app | [README](../README.md) |
-| Understand runtime boundaries and data flow | [Architecture](architecture.md) |
-| Find where a feature lives | [Feature map](features.md) |
-| Change authentication, API requests, or Spotify models | [Spotify integration](spotify-integration.md) |
-| Change hosting, environment variables, or CI | [Deployment](deployment.md) |
+| Run or configure either app | [README](../README.md) |
+| Understand monorepo & web architecture | [Architecture](architecture.md) |
+| Find where a web feature lives | [Feature map](features.md) |
+| Change shared PKCE auth, HTTP transport, or Spotify models | [Spotify integration](spotify-integration.md) |
+| Change CI, Cloudflare Workers deploy, or npm release | [Deployment](deployment.md) |
 | Review the BYO Client ID design | [BYO Spotify app](byo-spotify-client-id.md) |
 | Review the React-to-Svelte migration | [Svelte migration](svelte-migration.md) |
+| Use or extend the experimental `spotify-curate` CLI & skill | [`packages/curate/README.md`](../packages/curate/README.md) |
+| Understand the `spotify-curate` deterministic harness | [`packages/curate/docs/system-architecture.md`](../packages/curate/docs/system-architecture.md) |
 | Review released changes | [Changelog](../CHANGELOG.md) |
 
 ## Architecture in one paragraph
 
-The browser performs Spotify OAuth with PKCE, stores tokens locally, and calls
-Spotify Web API endpoints directly. Svelte renders the connection and dashboard
-states from normalized TypeScript models. Cloudflare Workers serves the static
-Vite build and does not execute application API logic. GitHub Actions builds the
-site and deploys it with Wrangler.
+`@spotify-suite/core` provides runtime-agnostic Spotify PKCE OAuth helpers (Web Crypto) and a host-pinned HTTP transport shared by both applications. In `apps/web`, the browser performs PKCE login, stores tokens locally, calls Spotify Web API directly, and renders Svelte 5 views served as static assets by Cloudflare Workers. In `packages/curate` (experimental), a local Node.js CLI enriches tracks/albums/artists from public music sources, compiles compact `AnalysisPack` context files, and executes dry-run-first playlist mutations behind a portable `SKILL.md` agent layer.
 
 ## Validation
 
 ```text
-npm run check       Types, unit/component tests, production build
-npm run test:e2e    OAuth, dashboard, playlists, exports, and visual regressions
+npm run verify                             Full monorepo verification (build core + 74 automated tests)
+npm -w @spotify-suite/web run test:e2e     Playwright OAuth, dashboard, playlists, exports & visual tests
+npm run eval:agent                         Opt-in live multi-turn DeepSeek agent evals (4 journeys)
 ```
 
 Current automated coverage:
 
 ```text
-52 unit/component tests
-17 Playwright tests
-Desktop and mobile visual baselines
+ 2 core unit tests         (packages/core — PKCE + HTTP transport)
+54 web unit/component tests (apps/web — Vitest)
+18 curate unit + E2E tests (packages/curate — Node test runner + local mock HTTP server)
+19 Playwright E2E specs    (apps/web — desktop & mobile visual baselines)
+ 4 live agent journeys     (packages/curate/evals — opt-in DeepSeek multi-turn evals)
 ```
 
-Tests use synthetic fixtures and never contact Spotify production services.
+All Tier 1 CI tests use synthetic fixtures or a local `127.0.0.1` mock server and never contact live Spotify production services.

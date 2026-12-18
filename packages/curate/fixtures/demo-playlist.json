@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "playlist": {
+    "id": "demo-playlist",
+    "name": "Demo Rotation",
+    "ownerId": "demo-user",
+    "snapshotId": "demo-snapshot-001"
+  },
+  "items": [
+    {
+      "position": 0,
+      "uri": "spotify:track:demo-a",
+      "type": "track",
+      "name": "Opening Track",
+      "artists": ["Alpha"],
+      "addedAt": "2026-12-01T10:00:00Z"
+    },
+    {
+      "position": 1,
+      "uri": "spotify:track:demo-b",
+      "type": "track",
+      "name": "Repeat Me",
+      "artists": ["Beta"],
+      "addedAt": "2026-12-01T10:01:00Z"
+    },
+    {
+      "position": 2,
+      "uri": "spotify:track:demo-c",
+      "type": "track",
+      "name": "Middle Track",
+      "artists": ["Gamma"],
+      "addedAt": "2026-12-01T10:02:00Z"
+    },
+    {
+      "position": 3,
+      "uri": "spotify:track:demo-b",
+      "type": "track",
+      "name": "Repeat Me",
+      "artists": ["Beta"],
+      "addedAt": "2026-12-01T10:03:00Z"
+    },
+    {
+      "position": 4,
+      "uri": "spotify:track:demo-d",
+      "type": "track",
+      "name": "Closing Track",
+      "artists": ["Delta"],
+      "addedAt": "2026-12-01T10:04:00Z"
+    }
+  ]
+}
