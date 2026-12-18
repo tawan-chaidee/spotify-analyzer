@@ -36,10 +36,12 @@ Live at [**spotify-analyzer.tawan-jhaidee.workers.dev**](https://spotify-analyze
     <th>Mobile</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/dashboard-desktop.png" alt="Desktop dashboard" width="900"></td>
-    <td><img src="docs/screenshots/dashboard-mobile.png" alt="Mobile dashboard" width="260"></td>
+    <td><img src="docs/screenshots/dashboard-desktop.png" alt="Desktop dashboard showing ranked tracks and the CSV/JSON Export panel" width="900"></td>
+    <td><img src="docs/screenshots/dashboard-mobile.png" alt="Mobile dashboard showing navigation and the top track and album spotlights" width="260"></td>
   </tr>
 </table>
+
+Desktop preview shows ranked tracks alongside the one-click CSV/JSON Export panel.
 
 ---
 
