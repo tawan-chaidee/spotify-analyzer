@@ -18,7 +18,7 @@ Two Spotify apps sharing one TypeScript core: an ad-free listening-insights web 
 ## Why I Built This
 
 1. **Spotify stats sites are painful to use.** Popular tools (Stats for Spotify, Receiptify, stats.fm) are packed with ads or image-only cards, forcing manual drag-select copy-pasting across six tabs just to get clean text for ChatGPT. **`apps/web`** turns that into **one click**—ad-free, zero-backend, downloaded and copied to clipboard.
-2. **Raw tracklists aren't enough for an LLM to curate a playlist.** Pasting 100 `Title — Artist` lines fails because the model lacks acoustic and lyrical signals and can't safely mutate Spotify state. **`packages/curate`** solves this with a **deterministic context harness**: multi-source scatter-gather enrichment, entity-level provenance caching, NLP/IR feature extraction (chorus detection, Thai/English TF-IDF motifs, relative loudness bucketing, and conflict reconciliation), and approval-gated transactional writes (LIS minimal-diff moves, backups, and post-write verification).
+2. **Raw tracklists aren't enough for an LLM to sort a playlist.** Pasting 100 `Title — Artist` lines fails—especially for lesser-known or local/Thai artists, the model doesn't actually know how the songs sound, how heavy or soft they are, or what the lyrics feel like, and it can't safely apply 50+ moves to Spotify. **`packages/curate`** gathers real musical context (lyrics, BPM, loudness, album labels, artist background) locally and previews every change before touching Spotify.
 
 ---
 
