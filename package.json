@@ -10,6 +10,7 @@
   "scripts": {
     "dev:web": "npm -w @spotify-suite/web run dev",
     "dev:curate": "npm -w spotify-curate run dev --",
+    "build": "npm run build:core && npm run build:web",
     "build:core": "npm -w @spotify-suite/core run build",
     "build:web": "npm -w @spotify-suite/web run build",
     "build:curate": "npm -w spotify-curate run build",
