@@ -9,6 +9,15 @@ Explore your Spotify listening history in a zero-backend web dashboard, or let a
 
 ---
 
+## Why This Exists
+
+This project started from two real frustrations:
+
+1. **Existing Spotify stats sites are painful to actually use.** Popular stats tools (e.g. Stats for Spotify, Receiptify, stats.fm) are crowded with ads, paywalled upsells, or image-only share cards—and none of them make it easy to grab clean plain text, CSV, or JSON across all three time ranges (4 weeks, 6 months, 1 year). I used to manually drag-select tables across six different tabs just to paste my listening taste into ChatGPT. **Spotify Top Explorer (`apps/web`)** replaces that ad-heavy, multi-page copy-paste chore with a fast, ad-free dashboard that exports and copies your full listening history or playlist library in **one click**.
+2. **Raw tracklists aren't enough for an LLM to curate a playlist.** Once I had clean exports, I wanted to fix a messy 100-track playlist whose order made no sense. Pasting `Title — Artist` into an LLM quickly hit a wall: without loudness, BPM, album labels, or lyric themes, the model couldn't tell heavy rock apart from smooth soul, got misled by noisy genre tags, and had no safe way to apply 50+ moves back to Spotify. **Spotify Curate (`packages/curate`)** extends the same Spotify core into a deterministic context harness + AI agent skill—enriching real musical signals locally and gating every live Spotify change behind dry-run previews, backups, and explicit approval.
+
+---
+
 ## What You Can Do With It
 
 ### 1. Explore & Share Your Listening History — **Web App** (`apps/web`)
