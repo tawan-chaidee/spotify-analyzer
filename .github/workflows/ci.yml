@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -73,6 +74,7 @@ jobs:
 
   e2e:
     name: Web E2E & visual regression (Playwright)
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -146,6 +148,7 @@ jobs:
 
   audit:
     name: Production dependency audit
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -166,4 +169,117 @@ jobs:
             echo '```text'
             tail -n 15 /tmp/audit.txt 2>/dev/null || echo "No audit output captured."
             echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to Cloudflare Workers
+    needs: [verify, e2e, audit]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: write
+    environment:
+      name: production
+      url: ${{ vars.VITE_SITE_URL || 'https://spotify-analyzer.tawan-jhaidee.workers.dev/' }}
+    outputs:
+      deployed: ${{ steps.cloudflare.outputs.deployed }}
+      target_url: ${{ steps.cloudflare.outputs.target_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Check deployment configuration
+        id: cloudflare
+        env:
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLIENT_ID: ${{ vars.VITE_SPOTIFY_CLIENT_ID }}
+          SITE_URL: ${{ vars.VITE_SITE_URL }}
+        run: |
+          missing=""
+          test -n "$API_TOKEN" || missing="$missing CLOUDFLARE_API_TOKEN"
+          test -n "$ACCOUNT_ID" || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLIENT_ID" || missing="$missing VITE_SPOTIFY_CLIENT_ID"
+          test -n "$SITE_URL" || missing="$missing VITE_SITE_URL"
+
+          echo "target_url=${SITE_URL:-https://spotify-analyzer.tawan-jhaidee.workers.dev/}" >> "$GITHUB_OUTPUT"
+          if [ -n "$missing" ]; then
+            echo "deployed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare deployment skipped; missing:$missing"
+          else
+            echo "deployed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies
+        if: steps.cloudflare.outputs.deployed == 'true'
+        run: npm ci
+      - name: Build production web bundle
+        if: steps.cloudflare.outputs.deployed == 'true'
+        env:
+          VITE_DATA_SOURCE: live
+          VITE_SPOTIFY_CLIENT_ID: ${{ vars.VITE_SPOTIFY_CLIENT_ID }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
+        run: npm run build:core && npm run build:web
+      - name: Deploy to Cloudflare Workers
+        if: steps.cloudflare.outputs.deployed == 'true'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/web
+          command: deploy
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+      - name: Write deployment summary
+        if: always()
+        run: |
+          {
+            echo "## Cloudflare Workers Production Deployment"
+            echo ""
+            echo "- **URL:** ${{ steps.cloudflare.outputs.target_url }}"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Deployed:** \`${{ steps.cloudflare.outputs.deployed || 'false' }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    name: Post-deploy live smoke check
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify live production endpoint
+        id: smoke
+        env:
+          TARGET_URL: ${{ needs.deploy.outputs.target_url }}
+        run: |
+          for attempt in 1 2 3; do
+            headers=$(mktemp)
+            body=$(mktemp)
+            status=$(curl -sS -o "$body" -D "$headers" -w "%{http_code}" --max-time 15 "$TARGET_URL" || echo "000")
+            if [ "$status" = "200" ] && grep -q "Spotify Top Explorer" "$body" && grep -qi "^content-security-policy:" "$headers" && grep -qi "^strict-transport-security:" "$headers"; then
+              echo "status=passed" >> "$GITHUB_OUTPUT"
+              echo "Smoke check passed on attempt $attempt (HTTP $status, title + CSP + HSTS verified)."
+              rm -f "$headers" "$body"
+              exit 0
+            fi
+            rm -f "$headers" "$body"
+            echo "Attempt $attempt failed (HTTP $status); retrying in 5s..."
+            sleep 5
+          done
+          echo "status=failed" >> "$GITHUB_OUTPUT"
+          echo "::error::Post-deploy smoke check failed for $TARGET_URL"
+          exit 1
+      - name: Write smoke check summary
+        if: always()
+        run: |
+          {
+            echo "## Post-Deploy Live Smoke Check"
+            echo ""
+            echo "- **Target:** ${{ needs.deploy.outputs.target_url }}"
+            echo "- **Status:** \`${{ steps.smoke.outputs.status || 'failed' }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
