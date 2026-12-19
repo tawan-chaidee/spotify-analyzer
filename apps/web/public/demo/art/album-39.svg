@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#1f1c24"/>
+  <rect x="335" y="42" width="260" height="260" rx="28" fill="#b56576" opacity=".24"/>
+  <circle cx="465" cy="172" r="76" fill="#6d597a" opacity=".45"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#f0e8f2" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#b56576" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · DF</text>
+  <text x="46" y="400" fill="#f0e8f2" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">WHITE PONY</tspan></text>
+  <text x="48" y="588" fill="#f0e8f2" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">DEFTONES</text>
+</svg>

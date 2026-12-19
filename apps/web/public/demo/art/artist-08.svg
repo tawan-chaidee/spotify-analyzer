@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#1a1d2e"/>
+  <circle cx="500" cy="140" r="210" fill="#8a92d6" opacity=".22"/>
+  <circle cx="150" cy="510" r="160" fill="#c484a8" opacity=".16"/>
+  <text x="54" y="555" fill="#e8e6f5" font-family="Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-2">MS</text>
+</svg>

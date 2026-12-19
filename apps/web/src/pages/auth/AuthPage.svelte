@@ -3,6 +3,7 @@
   import type { SelectedSpotifyApp } from "../../models/auth";
   import PageLayout from "../../shell/PageLayout.svelte";
   import { CONTENT } from "../../services/content";
+  import Button from "../../ui/components/Button.svelte";
   import { typography } from "../../ui/styles";
 
   type Props = {
@@ -19,6 +20,7 @@
     onclientidsubmit: (clientId: string) => void;
     onowneraccess: () => void;
     onchangeapp: () => void;
+    ondemo?: () => void;
   };
 
   let {
@@ -35,6 +37,7 @@
     onclientidsubmit,
     onowneraccess,
     onchangeapp,
+    ondemo,
   }: Props = $props();
 </script>
 
@@ -64,6 +67,21 @@
           </li>
         {/each}
       </ul>
+      {#if ondemo}
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onclick={ondemo}
+          >
+            {CONTENT.connection.tryDemo}
+            <span aria-hidden="true">→</span>
+          </Button>
+          <span class="text-xs text-muted">
+            {CONTENT.connection.tryDemoNote}
+          </span>
+        </div>
+      {/if}
     </div>
     <ConnectionCard
       {selectedApp}

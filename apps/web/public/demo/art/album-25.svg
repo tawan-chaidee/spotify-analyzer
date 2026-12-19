@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#1d262b"/>
+  <path d="M290 0 L640 0 L640 350 Z" fill="#e6c229" opacity=".26"/>
+  <rect x="380" y="72" width="180" height="180" rx="90" fill="#7da0b1" opacity=".45"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#f2f0e4" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#e6c229" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · NV</text>
+  <text x="46" y="400" fill="#f2f0e4" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">NEVERMIND</tspan></text>
+  <text x="48" y="588" fill="#f2f0e4" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">NIRVANA</text>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#261d19"/>
+  <circle cx="475" cy="175" r="215" fill="#ff6b35" opacity=".28"/>
+  <circle cx="475" cy="175" r="118" fill="#261d19"/>
+  <circle cx="475" cy="175" r="52" fill="#c792ea" opacity=".75"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#f8ebe2" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#ff6b35" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · JP</text>
+  <text x="46" y="400" fill="#f8ebe2" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">LP!</tspan></text>
+  <text x="48" y="588" fill="#f8ebe2" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">JPEGMAFIA</text>
+</svg>

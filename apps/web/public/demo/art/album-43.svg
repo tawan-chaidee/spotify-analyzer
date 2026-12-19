@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#1a1d2e"/>
+  <rect x="335" y="42" width="260" height="260" rx="28" fill="#8a92d6" opacity=".24"/>
+  <circle cx="465" cy="172" r="76" fill="#c484a8" opacity=".45"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#e8e6f5" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#8a92d6" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · MS</text>
+  <text x="46" y="400" fill="#e8e6f5" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">SHE HANGS</tspan><tspan x="46" dy="60">BRIGHTLY</tspan></text>
+  <text x="48" y="588" fill="#e8e6f5" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">MAZZY STAR</text>
+</svg>

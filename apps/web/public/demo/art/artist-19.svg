@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#26201a"/>
+  <circle cx="500" cy="140" r="210" fill="#c97b36" opacity=".22"/>
+  <circle cx="150" cy="510" r="160" fill="#8c5346" opacity=".16"/>
+  <text x="54" y="555" fill="#f2eadf" font-family="Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-2">KO</text>
+</svg>

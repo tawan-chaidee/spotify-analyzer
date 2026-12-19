@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#24192b"/>
+  <circle cx="475" cy="175" r="215" fill="#c77dff" opacity=".28"/>
+  <circle cx="475" cy="175" r="118" fill="#24192b"/>
+  <circle cx="475" cy="175" r="52" fill="#72efdd" opacity=".75"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#f2e4f7" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#c77dff" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · CT</text>
+  <text x="46" y="400" fill="#f2e4f7" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">HEAVEN OR LAS</tspan><tspan x="46" dy="60">VEGAS</tspan></text>
+  <text x="48" y="588" fill="#f2e4f7" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">COCTEAU TWINS</text>
+</svg>
