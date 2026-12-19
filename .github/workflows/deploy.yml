@@ -25,6 +25,9 @@ jobs:
     name: Verify, build, and deploy web app
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.VITE_SITE_URL || 'https://spotify-analyzer.tawan-jhaidee.workers.dev/' }}
 
     steps:
       - name: Check out repository
@@ -84,3 +87,41 @@ jobs:
           workingDirectory: apps/web
           command: deploy
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post-deploy live smoke check
+        id: smoke
+        if: steps.cloudflare.outputs.configured == 'true'
+        env:
+          TARGET_URL: ${{ vars.VITE_SITE_URL || 'https://spotify-analyzer.tawan-jhaidee.workers.dev/' }}
+        run: |
+          for attempt in 1 2 3; do
+            headers=$(mktemp)
+            body=$(mktemp)
+            status=$(curl -sS -o "$body" -D "$headers" -w "%{http_code}" --max-time 15 "$TARGET_URL" || echo "000")
+            if [ "$status" = "200" ] && grep -q "Spotify Top Explorer" "$body" && grep -qi "^content-security-policy:" "$headers" && grep -qi "^strict-transport-security:" "$headers"; then
+              echo "status=passed" >> "$GITHUB_OUTPUT"
+              echo "Smoke check passed on attempt $attempt (HTTP $status, title + CSP + HSTS verified)."
+              rm -f "$headers" "$body"
+              exit 0
+            fi
+            rm -f "$headers" "$body"
+            echo "Attempt $attempt failed (HTTP $status); retrying in 5s..."
+            sleep 5
+          done
+          echo "status=failed" >> "$GITHUB_OUTPUT"
+          echo "::error::Post-deploy smoke check failed for $TARGET_URL"
+          exit 1
+
+      - name: Write deployment summary
+        if: always()
+        env:
+          TARGET_URL: ${{ vars.VITE_SITE_URL || 'https://spotify-analyzer.tawan-jhaidee.workers.dev/' }}
+        run: |
+          {
+            echo "## Cloudflare Workers Production Deployment"
+            echo ""
+            echo "- **URL:** $TARGET_URL"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Configured:** \`${{ steps.cloudflare.outputs.configured || 'false' }}\`"
+            echo "- **Post-deploy smoke check:** \`${{ steps.smoke.outputs.status || 'skipped' }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
