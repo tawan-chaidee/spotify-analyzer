@@ -14,71 +14,15 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  verify:
-    name: Build, lint, typecheck & unit tests
+  core:
+    name: "Core: build, test & coverage"
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      run_e2e: ${{ steps.scope.outputs.run_e2e }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      - name: Build & verify core (with coverage threshold)
-        run: |
-          npm run build:core
-          npm -w @spotify-suite/core run test:coverage 2>&1 | tee /tmp/core-cov.txt
-      - name: Typecheck, test (with coverage threshold) & build web
-        run: |
-          npm -w @spotify-suite/web run typecheck
-          npm -w @spotify-suite/web run test:coverage 2>&1 | tee /tmp/web-cov.txt
-          npm -w @spotify-suite/web run build
-      - name: Lint, typecheck, build & test curate (with coverage threshold)
-        run: |
-          npm -w spotify-curate run lint
-          npm -w spotify-curate run typecheck
-          npm -w spotify-curate run build
-          npm -w spotify-curate run test:coverage 2>&1 | tee /tmp/curate-cov.txt
-      - name: Write CI summary report
-        if: always()
-        run: |
-          {
-            echo "## Build, Coverage & Bundle Summary"
-            echo ""
-            echo "| Workspace | Lines | Branches | Functions | Floor |"
-            echo "| :--- | :---: | :---: | :---: | :--- |"
-            core_row=$(grep "all files" /tmp/core-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
-            curate_row=$(grep "all files" /tmp/curate-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
-            web_row=$(grep "All files" /tmp/web-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$3); gsub(/ /,"",$4); gsub(/ /,"",$5); print $5"% | "$3"% | "$4"%"}' || true)
-            echo "| \`@spotify-suite/core\` | ${core_row:-N/A | N/A | N/A} | 80% / 70% / 80% |"
-            echo "| \`@spotify-suite/web\` | ${web_row:-N/A | N/A | N/A} | 65% / 55% / 70% |"
-            echo "| \`spotify-curate\` | ${curate_row:-N/A | N/A | N/A} | 65% / 60% / 65% |"
-            echo ""
-            if [ -d apps/web/dist/assets ]; then
-              echo "### Production Web Bundle (\`apps/web/dist/assets\`)"
-              echo ""
-              echo "| File | Raw | Gzip |"
-              echo "| :--- | :---: | :---: |"
-              for f in apps/web/dist/assets/*.js apps/web/dist/assets/*.css; do
-                [ -f "$f" ] || continue
-                name=$(basename "$f")
-                raw=$(wc -c < "$f")
-                gz=$(gzip -c "$f" | wc -c)
-                printf "| \`%s\` | %.2f kB | %.2f kB |\n" "$name" "$(awk "BEGIN{print $raw/1024}")" "$(awk "BEGIN{print $gz/1024}")"
-              done
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  e2e:
-    name: Web E2E & visual regression (Playwright)
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -98,37 +42,157 @@ jobs:
             echo "run_e2e=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_e2e=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping Web E2E (no changes in apps/web, packages/core, or root config)."
+            echo "::notice::Web E2E will fast-skip (no changes in apps/web, packages/core, or root config)."
           fi
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.scope.outputs.run_e2e == 'true'
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
-      - if: steps.scope.outputs.run_e2e == 'true'
+      - name: Install dependencies
         run: npm ci
-      - if: steps.scope.outputs.run_e2e == 'true'
+      - name: Build @spotify-suite/core
         run: npm run build:core
+      - name: Unit tests & coverage (node:test)
+        run: npm -w @spotify-suite/core run test:coverage 2>&1 | tee /tmp/core-cov.txt
+      - name: Write core coverage summary
+        if: always()
+        run: |
+          {
+            echo "## @spotify-suite/core"
+            echo ""
+            echo "| Lines | Branches | Functions | Floor |"
+            echo "| :---: | :---: | :---: | :--- |"
+            core_row=$(grep "all files" /tmp/core-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
+            echo "| ${core_row:-N/A | N/A | N/A} | 80% / 70% / 80% |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    name: "Web: typecheck, test & build"
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        run: npm ci && npm run build:core
+      - name: Typecheck (svelte-check)
+        run: npm -w @spotify-suite/web run typecheck
+      - name: Unit tests & coverage (Vitest)
+        run: npm -w @spotify-suite/web run test:coverage 2>&1 | tee /tmp/web-cov.txt
+      - name: Production bundle build (Vite)
+        run: npm -w @spotify-suite/web run build
+      - name: Write web coverage & bundle summary
+        if: always()
+        run: |
+          {
+            echo "## @spotify-suite/web"
+            echo ""
+            echo "| Lines | Branches | Functions | Floor |"
+            echo "| :---: | :---: | :---: | :--- |"
+            web_row=$(grep "All files" /tmp/web-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$3); gsub(/ /,"",$4); gsub(/ /,"",$5); print $5"% | "$3"% | "$4"%"}' || true)
+            echo "| ${web_row:-N/A | N/A | N/A} | 65% / 55% / 70% |"
+            echo ""
+            if [ -d apps/web/dist/assets ]; then
+              echo "### Production Bundle (\`apps/web/dist/assets\`)"
+              echo ""
+              echo "| File | Raw | Gzip |"
+              echo "| :--- | :---: | :---: |"
+              for f in apps/web/dist/assets/*.js apps/web/dist/assets/*.css; do
+                [ -f "$f" ] || continue
+                name=$(basename "$f")
+                raw=$(wc -c < "$f")
+                gz=$(gzip -c "$f" | wc -c)
+                printf "| \`%s\` | %.2f kB | %.2f kB |\n" "$name" "$(awk "BEGIN{print $raw/1024}")" "$(awk "BEGIN{print $gz/1024}")"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  curate:
+    name: "Curate: lint, typecheck & test"
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        run: npm ci && npm run build:core
+      - name: Lint (Biome)
+        run: npm -w spotify-curate run lint
+      - name: Typecheck (tsc)
+        run: npm -w spotify-curate run typecheck
+      - name: Build CLI bundle
+        run: npm -w spotify-curate run build
+      - name: Unit tests & coverage (node:test)
+        run: npm -w spotify-curate run test:coverage 2>&1 | tee /tmp/curate-cov.txt
+      - name: Write curate coverage summary
+        if: always()
+        run: |
+          {
+            echo "## spotify-curate"
+            echo ""
+            echo "| Lines | Branches | Functions | Floor |"
+            echo "| :---: | :---: | :---: | :--- |"
+            curate_row=$(grep "all files" /tmp/curate-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
+            echo "| ${curate_row:-N/A | N/A | N/A} | 65% / 60% / 65% |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: Web E2E & visual regression (Playwright)
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        if: needs.core.outputs.run_e2e == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        if: needs.core.outputs.run_e2e == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        if: needs.core.outputs.run_e2e == 'true'
+        run: npm ci && npm run build:core
       - name: Cache Playwright browsers
-        if: steps.scope.outputs.run_e2e == 'true'
+        if: needs.core.outputs.run_e2e == 'true'
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Playwright Chromium
-        if: steps.scope.outputs.run_e2e == 'true'
+        if: needs.core.outputs.run_e2e == 'true'
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
             npx --workspace @spotify-suite/web playwright install-deps chromium
           else
             npx --workspace @spotify-suite/web playwright install --with-deps chromium
           fi
-      - name: Run Playwright E2E suite
-        if: steps.scope.outputs.run_e2e == 'true'
+      - name: Run Playwright E2E & visual baselines
+        if: needs.core.outputs.run_e2e == 'true'
         run: npm -w @spotify-suite/web run test:e2e
       - name: Upload Playwright failure artifacts
-        if: failure() && steps.scope.outputs.run_e2e == 'true'
+        if: failure() && needs.core.outputs.run_e2e == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-test-results
@@ -139,8 +203,8 @@ jobs:
         run: |
           {
             echo "## Web E2E (Playwright)"
-            if [ "${{ steps.scope.outputs.run_e2e }}" = "true" ]; then
-              echo "Result: **${{ job.status }}** (Chromium E2E + desktop/mobile visual baselines)"
+            if [ "${{ needs.core.outputs.run_e2e }}" = "true" ]; then
+              echo "Result: **${{ job.status }}** (Chromium E2E + 6 desktop/mobile visual baselines)"
             else
               echo "Result: **skipped** (no changes in \`apps/web\`, \`packages/core\`, or root config)"
             fi
@@ -148,18 +212,20 @@ jobs:
 
   audit:
     name: Production dependency audit
-    needs: verify
+    needs: core
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
-      - name: Audit production dependencies
+      - name: Audit production dependencies (high+)
         run: npm audit --omit=dev --audit-level=high 2>&1 | tee /tmp/audit.txt
       - name: Write audit summary
         if: always()
@@ -170,6 +236,36 @@ jobs:
             tail -n 15 /tmp/audit.txt 2>/dev/null || echo "No audit output captured."
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: Build, lint, typecheck & unit tests
+    needs: [core, web, curate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate workspace verification gate
+        env:
+          CORE_RESULT: ${{ needs.core.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          CURATE_RESULT: ${{ needs.curate.result }}
+        run: |
+          {
+            echo "## Workspace Verification Gate"
+            echo ""
+            echo "| Workspace | Result |"
+            echo "| :--- | :---: |"
+            echo "| \`@spotify-suite/core\` | \`$CORE_RESULT\` |"
+            echo "| \`@spotify-suite/web\` | \`$WEB_RESULT\` |"
+            echo "| \`spotify-curate\` | \`$CURATE_RESULT\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for result in "$CORE_RESULT" "$WEB_RESULT" "$CURATE_RESULT"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::Verification gate failed (core=$CORE_RESULT, web=$WEB_RESULT, curate=$CURATE_RESULT)"
+              exit 1
+            fi
+          done
 
   deploy:
     name: Deploy to Cloudflare Workers
@@ -187,10 +283,12 @@ jobs:
       deployed: ${{ steps.cloudflare.outputs.deployed }}
       target_url: ${{ steps.cloudflare.outputs.target_url }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
