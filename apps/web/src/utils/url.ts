@@ -24,10 +24,7 @@ export function safeArtworkUrl(value: string): string | null {
   try {
     const url = new URL(value, document.baseURI);
     if (url.origin === window.location.origin) {
-      return url.pathname.startsWith("/test-fixtures/") ||
-        url.pathname.startsWith("/demo/")
-        ? url.href
-        : null;
+      return url.pathname.startsWith("/test-fixtures/") ? url.href : null;
     }
     if (url.protocol !== "https:") {
       return null;
