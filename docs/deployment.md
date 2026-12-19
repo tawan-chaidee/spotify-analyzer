@@ -51,24 +51,28 @@ npm run dev:web
 - Triggers:
   - Push tag `curate-v*` (e.g. `git tag curate-v0.2.0 && git push --tags`)
   - Manual `workflow_dispatch` (defaults to `dry_run: true`)
-- Steps: `npm ci` → `npm run verify` → `npm publish --access public` for `@spotify-suite/core` and `spotify-curate` (skipped cleanly if `NPM_TOKEN` is not configured) → auto-generated GitHub Release on tags.
+- Steps: `npm ci` → `npm run verify` → `npm publish --access public --provenance` for `@spotify-suite/core` and `spotify-curate` (skipped cleanly if `NPM_TOKEN` is not configured) → auto-generated GitHub Release on tags (isolated job with `contents: write`).
 
 ---
 
-## 3. GitHub Actions Summary
+## 3. GitHub Actions & Branch Protection
 
 | Workflow | Trigger | Required Secrets / Vars |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Push to `main`, PRs | None |
+| `.github/workflows/ci.yml` | Push to `main`, PRs (3 parallel jobs: `verify`, path-aware `e2e`, `audit`) | None |
 | `.github/workflows/deploy.yml` | Push to `main` (`apps/web/**`, `packages/core/**`) or manual | Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` · Vars: `VITE_SPOTIFY_CLIENT_ID`, `VITE_SITE_URL` |
-| `.github/workflows/publish-curate.yml` | Tag `curate-v*` or manual | Secret: `NPM_TOKEN` (optional; skips npm publish if unset) |
+| `.github/workflows/publish-curate.yml` | Tag `curate-v*` or manual | Secret: `NPM_TOKEN` (optional; publishes with `--provenance` when set) |
+
+- All third-party GitHub Actions are pinned to immutable 40-char commit SHAs and kept current via `.github/dependabot.yml` (weekly grouped updates for `npm` and `github-actions`).
+- `main` is protected by a GitHub Branch Ruleset requiring PRs, squash-merge, up-to-date branches, and all 3 CI checks (`verify`, `e2e`, `audit`) with no admin bypass.
+- PRs touching only `packages/curate/**` or docs automatically skip Chromium setup in the `e2e` job while still satisfying the required check.
 
 ---
 
 ## 4. Release Validation & Rollback
 
 ```bash
-npm run verify                          # 74 automated tests (core + web + curate)
+npm run verify                          # 76 unit & integration tests (core + web + curate)
 npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regression specs
 npm run eval:agent                      # Optional live multi-turn DeepSeek evals (4 journeys)
 ```
