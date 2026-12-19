@@ -49,12 +49,12 @@
             class="my-2 grid grid-cols-[3rem_1fr_2rem] items-center gap-2 text-xs text-muted"
           >
             <span>{item.year}</span>
-            <span class="h-1.5 overflow-hidden rounded-full bg-highlight/15">
-              <i
-                class="block h-full rounded-full bg-highlight"
-                style={`width: ${item.percentage}%`}
-              ></i>
-            </span>
+            <progress
+              class="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-highlight/15 [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-highlight [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-highlight/15 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-highlight"
+              max="100"
+              value={item.percentage}
+              aria-label={`${item.year} share`}
+            ></progress>
             <strong class="text-right">{item.count}</strong>
           </div>
         {/each}

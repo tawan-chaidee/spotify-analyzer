@@ -41,8 +41,21 @@
       {CONTENT.playlists.loading}
     </p>
   {:else if error}
-    <div class="rounded-control border border-highlight/20 bg-highlight/[0.06] p-4">
-      <p role="alert" class="m-0 text-sm leading-relaxed text-muted">
+    <div
+      class={cn(
+        "rounded-control border p-4",
+        needsPermission
+          ? "border-highlight/20 bg-highlight/[0.06]"
+          : "border-danger/30 bg-danger/[0.08]",
+      )}
+    >
+      <p
+        role="alert"
+        class={cn(
+          "m-0 text-sm leading-relaxed",
+          needsPermission ? "text-muted" : "text-danger",
+        )}
+      >
         {error}
       </p>
       <Button

@@ -22,10 +22,21 @@ export function createDashboardModel(
 ): DashboardModel {
   const tracks = data.tracks[selection.range];
   const showTrend = selection.range === "medium_term";
+  const albumRankCache = new Map<
+    DashboardSelection["range"],
+    ReturnType<typeof rankAlbums>
+  >();
+  const rankedAlbumsFor = (range: DashboardSelection["range"]) => {
+    const cached = albumRankCache.get(range);
+    if (cached) return cached;
+    const computed = rankAlbums(data.tracks[range]);
+    albumRankCache.set(range, computed);
+    return computed;
+  };
   const itemsFor = (range: DashboardSelection["range"]) => {
     if (selection.type === "tracks") return data.tracks[range];
     if (selection.type === "artists") return data.artists[range];
-    return rankAlbums(data.tracks[range]);
+    return rankedAlbumsFor(range);
   };
   const currentItems = itemsFor(selection.range);
   const yearlyRanks = new Map(
@@ -58,7 +69,7 @@ export function createDashboardModel(
         : undefined,
     }));
   } else {
-    rows = rankAlbums(tracks).map((album) => ({
+    rows = rankedAlbumsFor(selection.range).map((album) => ({
       ...album,
       trend: showTrend
         ? createTrend(yearlyRanks.get(album.id), album.rank)
@@ -80,7 +91,7 @@ export function createDashboardModel(
 
   return {
     selection,
-    spotlights: createSpotlights(tracks),
+    spotlights: createSpotlights(tracks, rankedAlbumsFor(selection.range)),
     stats: createStats(tracks),
     ranking: {
       type: selection.type,
@@ -125,7 +136,10 @@ function createTrend(
   return { direction: "stable" };
 }
 
-function createSpotlights(tracks: Track[]): SpotlightCard[] {
+function createSpotlights(
+  tracks: Track[],
+  rankedAlbums: ReturnType<typeof rankAlbums>,
+): SpotlightCard[] {
   const cards: SpotlightCard[] = [];
   const topTrack = tracks[0];
   if (topTrack) {
@@ -138,7 +152,7 @@ function createSpotlights(tracks: Track[]): SpotlightCard[] {
     });
   }
 
-  const topAlbum = rankAlbums(tracks)[0];
+  const topAlbum = rankedAlbums[0];
   if (topAlbum) {
     cards.push({
       kind: "album",

@@ -22,6 +22,7 @@
     mobilePresentation = "bottom-sheet",
   }: Props = $props();
   let trigger = $state<HTMLButtonElement | null>(null);
+  const listboxId = $props.id();
   let desktopMenu = $state<HTMLDivElement | null>(null);
   let sheet = $state<HTMLDialogElement | null>(null);
   let sheetCard = $state<HTMLDivElement | null>(null);
@@ -93,7 +94,45 @@
     }
     await tick();
     const menu = usesBottomSheet ? sheet : desktopMenu;
-    menu?.querySelector<HTMLButtonElement>('[role="option"]')?.focus();
+    const selectedOption = menu?.querySelector<HTMLButtonElement>(
+      '[role="option"][aria-selected="true"]',
+    );
+    (
+      selectedOption ??
+      menu?.querySelector<HTMLButtonElement>('[role="option"]')
+    )?.focus();
+  }
+
+  function handleListboxKeyDown(event: KeyboardEvent) {
+    const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const menu = usesBottomSheet ? sheet : desktopMenu;
+    const items = Array.from(
+      menu?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [],
+    );
+    if (items.length === 0) return;
+
+    event.preventDefault();
+    const currentIndex = items.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    let nextIndex = 0;
+    if (event.key === "ArrowDown") {
+      nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0;
+    } else if (event.key === "ArrowUp") {
+      nextIndex = currentIndex > 0 ? currentIndex - 1 : items.length - 1;
+    } else if (event.key === "End") {
+      nextIndex = items.length - 1;
+    }
+    items[nextIndex]?.focus();
+  }
+
+  function handleWrapperFocusOut(event: FocusEvent) {
+    if (!open || usesBottomSheet) return;
+    const next = event.relatedTarget as Node | null;
+    if (next && !trigger?.parentElement?.contains(next)) {
+      close(false);
+    }
   }
 
   function close(restoreFocus = true) {
@@ -108,12 +147,13 @@
   }
 </script>
 
-<div class="relative min-w-0">
+<div class="relative min-w-0" onfocusout={handleWrapperFocusOut}>
   <button
     bind:this={trigger}
     type="button"
     aria-haspopup="listbox"
     aria-expanded={open}
+    aria-controls={open ? listboxId : undefined}
     aria-label={`${label}: ${selected.label}`}
     class="group relative flex min-h-12 w-full items-center justify-between gap-2.5 overflow-hidden rounded-pill border border-line bg-[#111] px-3 text-left text-foreground transition-colors hover:border-foreground/25 hover:bg-[#1b1b1b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
     onclick={toggle}
@@ -146,9 +186,12 @@
   {#if open && usesPopover}
     <div
       bind:this={desktopMenu}
+      id={listboxId}
       class="absolute left-0 top-[calc(100%+0.5rem)] z-30 min-w-full overflow-hidden rounded-control border border-line bg-[#202020] p-1 shadow-2xl shadow-black/50"
       role="listbox"
+      tabindex="-1"
       aria-label={label}
+      onkeydown={handleListboxKeyDown}
     >
       {#each options as option (option.value)}
         <button
@@ -174,7 +217,7 @@
             ></span>
             {option.label}
           </span>
-          {#if option.value === value}<span class="text-highlight">✓</span>{/if}
+          {#if option.value === value}<span class="text-highlight" aria-hidden="true">✓</span>{/if}
         </button>
       {/each}
     </div>
@@ -219,7 +262,14 @@
             </svg>
           </button>
         </div>
-        <div role="listbox" aria-label={label} class="grid gap-1">
+        <div
+          id={listboxId}
+          role="listbox"
+          tabindex="-1"
+          aria-label={label}
+          class="grid gap-1"
+          onkeydown={handleListboxKeyDown}
+        >
           {#each options as option (option.value)}
             <button
               type="button"
@@ -236,7 +286,7 @@
             >
               {option.label}
               {#if option.value === value}
-                <span class="text-highlight">✓</span>
+                <span class="text-highlight" aria-hidden="true">✓</span>
               {/if}
             </button>
           {/each}

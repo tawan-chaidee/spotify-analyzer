@@ -22,19 +22,19 @@ export function createDashboardRuntimeLoader({
   let runtimePromise: Promise<DashboardRuntime> | null = null;
 
   async function loadRuntime(): Promise<DashboardRuntime> {
-    const [controllerModule, pageModule, clientModule] = await Promise.all([
+    const [controllerModule, pageModule, client] = await Promise.all([
       import("./dashboard.svelte"),
       import("../../pages/dashboard/DashboardPage.svelte"),
-      dataSource === "mock"
-        ? import("../../mocks/spotify-client")
-        : import("../../api/spotify/client"),
+      __DATA_SOURCE__ === "mock" && dataSource === "mock"
+        ? import("../../mocks/spotify-client").then((m) =>
+            m.createMockSpotifyClient(),
+          )
+        : import("../../api/spotify/client").then((m) =>
+            m.createSpotifyClient({ getAccessToken }),
+          ),
     ]);
 
     const controller = new controllerModule.DashboardController();
-    const client =
-      "createMockSpotifyClient" in clientModule
-        ? clientModule.createMockSpotifyClient()
-        : clientModule.createSpotifyClient({ getAccessToken });
 
     return {
       controller,

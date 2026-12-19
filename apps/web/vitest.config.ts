@@ -11,6 +11,7 @@ export default defineConfig({
       provider: "v8",
       include: [
         "src/api/**/*.ts",
+        "src/features/**/*.ts",
         "src/services/**/*.ts",
         "src/utils/**/*.ts",
       ],

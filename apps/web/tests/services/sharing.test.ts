@@ -64,5 +64,36 @@ describe("sharing", () => {
     expect(expanded.tracks.medium_term[0].spotifyUrl).toBe("");
     expect(expanded.tracks.medium_term[0].album.spotifyUrl).toBe("");
     expect(expanded.artists.medium_term[0].spotifyUrl).toBe("");
+
+    // Rejects >50 entries per range (DOM DoS guard)
+    const tooMany = Array.from({ length: 51 }, (_, i) => [
+      `trk${i}`,
+      "T",
+      ["A"],
+      `alb${i}`,
+      "Alb",
+      "2026",
+      "",
+      -500,
+      0,
+    ]);
+    expect(() =>
+      expandListeningData({
+        version: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        data: { tracks: { medium_term: tooMany }, artists: {} },
+      }),
+    ).toThrow(/too many entries/);
+
+    // Clamps negative durationMs to 0
+    const clamped = expandListeningData({
+      version: 1,
+      created_at: "2026-01-01T00:00:00Z",
+      data: {
+        tracks: { medium_term: [tooMany[0]] },
+        artists: {},
+      },
+    });
+    expect(clamped.tracks.medium_term[0].durationMs).toBe(0);
   });
 });

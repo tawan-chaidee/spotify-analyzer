@@ -25,7 +25,6 @@
 
   body {
     @apply min-h-screen bg-main text-foreground antialiased;
-    background: var(--color-main);
     font-family:
       Inter,
       ui-sans-serif,

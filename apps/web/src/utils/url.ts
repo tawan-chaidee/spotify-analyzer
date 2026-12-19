@@ -1,7 +1,6 @@
 const SPOTIFY_IMAGE_HOSTS = new Set([
   "i.scdn.co",
   "mosaic.scdn.co",
-  "image-cdn-ak.spotifycdn.com",
 ]);
 
 export function safeSpotifyUrl(value: string): string | null {
@@ -25,7 +24,7 @@ export function safeArtworkUrl(value: string): string | null {
   try {
     const url = new URL(value, document.baseURI);
     if (url.origin === window.location.origin) {
-      return url.href;
+      return url.pathname.startsWith("/test-fixtures/") ? url.href : null;
     }
     if (url.protocol !== "https:") {
       return null;
