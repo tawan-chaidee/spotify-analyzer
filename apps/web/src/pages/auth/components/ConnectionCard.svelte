@@ -113,9 +113,15 @@
     />
   {/if}
 
-  <InlineFeedback
-    kind={isError ? "error" : "info"}
-    {message}
-    class="mt-4 min-h-5"
-  />
+  {#if isError}
+    <InlineFeedback
+      kind="error"
+      {message}
+      class="mt-4 min-h-5"
+    />
+  {:else if message}
+    <p role="status" class="mb-0 mt-4 text-center text-xs text-muted">
+      {message}
+    </p>
+  {/if}
 </Card>

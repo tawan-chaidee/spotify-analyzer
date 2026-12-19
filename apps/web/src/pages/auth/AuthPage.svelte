@@ -3,7 +3,7 @@
   import type { SelectedSpotifyApp } from "../../models/auth";
   import PageLayout from "../../shell/PageLayout.svelte";
   import { CONTENT } from "../../services/content";
-  import { smallLabelClass } from "../../ui/styles";
+  import { typography } from "../../ui/styles";
 
   type Props = {
     selectedApp: SelectedSpotifyApp | null;
@@ -43,18 +43,27 @@
     class="grid min-h-[58vh] items-center gap-9 py-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]"
   >
     <div>
-      <p class={`${smallLabelClass} mb-3.5 mt-0`}>
+      <p class={`${typography.eyebrow} mb-3.5 mt-0`}>
         {CONTENT.connection.sectionLabel}
       </p>
       <h1
         tabindex="-1"
-        class="m-0 max-w-3xl text-[clamp(3rem,8vw,6.8rem)] leading-[0.93] tracking-[-0.075em] focus:outline-none"
+        class={`m-0 max-w-3xl ${typography.display} focus:outline-none`}
       >
         {CONTENT.connection.title}
       </h1>
-      <p class="mb-6 mt-6 max-w-2xl text-lg leading-relaxed text-muted">
+      <p class="mb-6 mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
         {CONTENT.connection.description}
       </p>
+      <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+        {#each ["Ad-free", "Tokens stay in browser", "1-click CSV/JSON & share links"] as perk (perk)}
+          <li
+            class="rounded-pill border border-line/80 bg-secondary/80 px-3 py-1.5 text-xs font-medium text-muted"
+          >
+            {perk}
+          </li>
+        {/each}
+      </ul>
     </div>
     <ConnectionCard
       {selectedApp}

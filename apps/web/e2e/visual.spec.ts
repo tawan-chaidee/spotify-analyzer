@@ -1,22 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { mockSpotify, seedAuth } from "./support/app-fixture";
 
-const screenshots = [
+const viewports = [
   {
-    name: "dashboard-desktop",
+    suffix: "desktop",
     viewport: { width: 1440, height: 900 },
   },
   {
-    name: "dashboard-mobile",
+    suffix: "mobile",
     viewport: { width: 390, height: 844 },
   },
 ] as const;
 
-for (const screenshot of screenshots) {
-  test(`matches the ${screenshot.name} visual baseline`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(screenshot.viewport);
+for (const { suffix, viewport } of viewports) {
+  test(`matches the login-${suffix} visual baseline`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+
+    await expect(page.getByText("Your listening taste, ranked.")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    await expect(page).toHaveScreenshot(`login-${suffix}.png`, {
+      animations: "disabled",
+      caret: "hide",
+      fullPage: true,
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+
+  test(`matches the dashboard-${suffix} visual baseline`, async ({ page }) => {
+    await page.setViewportSize(viewport);
     await seedAuth(page);
     await mockSpotify(page);
     await page.goto("/");
@@ -37,7 +50,7 @@ for (const screenshot of screenshots) {
         .every((image) => image.complete);
     });
 
-    await expect(page).toHaveScreenshot(`${screenshot.name}.png`, {
+    await expect(page).toHaveScreenshot(`dashboard-${suffix}.png`, {
       animations: "disabled",
       caret: "hide",
       maxDiffPixelRatio: 0.02,

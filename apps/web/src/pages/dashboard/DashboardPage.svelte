@@ -113,6 +113,7 @@
     <Button
       href="./"
       variant="ghost"
+      class="border border-line/80 bg-secondary/80 px-3 py-1.5 text-xs sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:text-sm"
       onclick={(event) => {
         event.preventDefault();
         onowntaste();
@@ -123,13 +124,21 @@
   {/if}
 
   {#if mode !== "shared" && onshare}
-    <Button variant="ghost" onclick={onshare}>
+    <Button
+      variant="ghost"
+      class="border border-line/80 bg-secondary/80 px-3 py-1.5 text-xs sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:text-sm"
+      onclick={onshare}
+    >
       {CONTENT.dashboard.share}
     </Button>
   {/if}
 
   {#if mode === "private" && ondisconnect}
-    <Button variant="ghost" onclick={ondisconnect}>
+    <Button
+      variant="ghost"
+      class="border border-line/80 bg-secondary/80 px-3 py-1.5 text-xs sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:text-sm"
+      onclick={ondisconnect}
+    >
       {CONTENT.dashboard.disconnect}
     </Button>
   {/if}
