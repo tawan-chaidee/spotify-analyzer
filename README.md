@@ -2,6 +2,7 @@
 
 Two Spotify apps sharing one TypeScript core: an ad-free listening-insights web app and an experimental AI-agent playlist curation CLI.
 
+[![CI](https://github.com/tawan-chaidee/spotify-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/tawan-chaidee/spotify-analyzer/actions/workflows/ci.yml)
 [![Live Web App](https://img.shields.io/badge/Live_Web_App-Cloudflare_Workers-F38020?logo=cloudflare&logoColor=white)](https://spotify-analyzer.tawan-jhaidee.workers.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](https://svelte.dev/)
@@ -66,7 +67,8 @@ npm install
 npm -w @spotify-suite/web run dev:demo  # Web app offline demo (no Spotify login)
 npm run dev:web                         # Web app live → http://127.0.0.1:8000/
 npm run dev:curate -- --help            # Experimental CLI
-npm run verify                          # Build core + run all 74 automated tests
+npm run verify                          # Build core + run all 76 unit & integration tests
+npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regression tests
 ```
 
 ---
@@ -86,10 +88,10 @@ npm run verify                          # Build core + run all 74 automated test
           └──────────────────────────┘          └───────────────────────────────┘
 ```
 
-- **Shared Browser + Node Core (`packages/core`):** Zero-dependency Web Crypto PKCE (S256) and host-pinned `createSpotifyHttp` (401 refresh retry, 429 handling).
-- **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors (`LRCLIB`, `iTunes`, `Deezer`, `Wikipedia`), concurrency-safe 30-day per-source cache + patch overlay, Thai/English TF-IDF + chorus extraction.
-- **Non-Destructive Transactional Writes:** LIS + contiguous block moves with Spotify `snapshot_id` locking, pre-write backups, and post-write track-ID verification.
-- **Two-Tier Verification:** **74 offline CI tests** (`core` 2, `web` 54 Vitest + 19 Playwright E2E/visual, `curate` 18 unit/E2E) + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`, grading policies & mock Spotify world state).
+- **Shared Browser + Node Core (`packages/core`):** Zero-dependency Web Crypto PKCE (S256) and origin-pinned `createSpotifyHttp` (401 refresh retry, 429 backoff).
+- **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors (`LRCLIB`, `iTunes`, `Deezer`, `Wikipedia`), atomic concurrency-safe 30-day cache + patch overlay, Thai/English TF-IDF + chorus extraction.
+- **Non-Destructive Transactional Writes:** LIS + contiguous block moves with Spotify `snapshot_id` locking, pre-write backups, post-write verification, and prompt-injection guardrails.
+- **Hardened CI/CD & Verification:** **95 automated CI tests** (`core` 2, `web` 56 Vitest + 19 Playwright E2E/visual, `curate` 18 unit/E2E) + `npm audit` gate, SHA-pinned Actions, npm provenance, Dependabot, and PR-protected `main` + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`).
 
 **Privacy & Spotify API:** Both apps use PKCE with a public Client ID (never a Client Secret). Spotify's Web API caps `/me/top/*` at 50 items per range; BYO Client ID avoids shared Development Mode allowlists.
 
