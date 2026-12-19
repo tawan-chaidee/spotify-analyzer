@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#182c36"/>
+  <circle cx="500" cy="140" r="210" fill="#4fb3d9" opacity=".22"/>
+  <circle cx="150" cy="510" r="160" fill="#7fd4b8" opacity=".16"/>
+  <text x="54" y="555" fill="#e6f2f5" font-family="Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-2">SZ</text>
+</svg>

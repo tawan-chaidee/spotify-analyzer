@@ -138,13 +138,16 @@
     return dashboardRuntime;
   }
 
-  async function loadDashboard(nextMode: "private" | "mock") {
+  async function loadDashboard(
+    nextMode: "private" | "mock",
+    clientOverride?: DashboardRuntime["client"],
+  ) {
     session.message = "";
     session.isError = false;
     try {
       const runtime = await prepareDashboardRuntime();
       const loaded = await runtime.controller.load(
-        runtime.client,
+        clientOverride ?? runtime.client,
         session.forbiddenMessage(),
       );
       session.finish();
@@ -285,6 +288,26 @@
     mode = DATA_SOURCE === "mock" ? "mock" : "private";
   }
 
+  async function openDemo() {
+    session.busy = true;
+    session.message = "";
+    session.isError = false;
+    try {
+      const { createDemoSpotifyClient } = await import("./mocks/demo-client");
+      await loadDashboard("mock", createDemoSpotifyClient());
+    } catch (error) {
+      session.fail(error, CONTENT.startup.error);
+    }
+  }
+
+  function exitDemo() {
+    if (dashboardRuntime) dashboardRuntime.controller.reset();
+    session.message = session.readyOrInitialMessage();
+    session.isError = false;
+    page = "connection";
+    mode = DATA_SOURCE === "mock" ? "mock" : "private";
+  }
+
   function changeSpotifyApp() {
     session.changeApp();
     if (dashboardRuntime) dashboardRuntime.controller.reset();
@@ -315,6 +338,7 @@
     onclientidsubmit={connectWithOwnApp}
     onowneraccess={connectWithOwnerApp}
     onchangeapp={changeSpotifyApp}
+    ondemo={openDemo}
   />
 {:else if dashboardRuntime}
   <DashboardRoute
@@ -323,7 +347,11 @@
     status={shareStatus}
     onshare={share}
     onplaylistreconnect={reconnectForPlaylists}
-    ondisconnect={mode === "private" ? disconnect : undefined}
+    ondisconnect={mode === "private"
+      ? disconnect
+      : mode === "mock" && APP_MODE !== "demo"
+        ? exitDemo
+        : undefined}
     onowntaste={mode === "shared" ? ownTaste : undefined}
   />
 {:else}

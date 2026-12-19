@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#1a1d2e"/>
+  <path d="M0 490 C160 390 270 610 420 470 S600 360 660 440" fill="none" stroke="#8a92d6" stroke-width="54" opacity=".32"/>
+  <circle cx="515" cy="145" r="95" fill="#c484a8" opacity=".35"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#e8e6f5" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#8a92d6" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · MS</text>
+  <text x="46" y="400" fill="#e8e6f5" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">AMONG MY SWAN</tspan></text>
+  <text x="48" y="588" fill="#e8e6f5" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">MAZZY STAR</text>
+</svg>

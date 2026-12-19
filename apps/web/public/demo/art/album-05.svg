@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#2a3126"/>
+  <path d="M290 0 L640 0 L640 350 Z" fill="#a3c98d" opacity=".26"/>
+  <rect x="380" y="72" width="180" height="180" rx="90" fill="#d8b473" opacity=".45"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#f2ebd9" stroke-opacity=".22" stroke-width="4"/>
+  <text x="46" y="76" fill="#a3c98d" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · CL</text>
+  <text x="46" y="400" fill="#f2ebd9" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">CHARM</tspan></text>
+  <text x="48" y="588" fill="#f2ebd9" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">CLAIRO</text>
+</svg>

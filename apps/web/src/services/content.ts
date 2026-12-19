@@ -62,6 +62,8 @@ export const CONTENT = {
       "This Spotify account is not approved for Owner Access. Use your own Spotify app instead.",
     ownForbidden:
       "Spotify rejected this app or account. Check that the account can use the Spotify app.",
+    tryDemo: "Try interactive demo",
+    tryDemoNote: "No Spotify account needed",
   },
   dashboard: {
     ownerSectionLabel: "Spotify dashboard",
@@ -77,6 +79,7 @@ export const CONTENT = {
     sharing: "Preparing…",
     copied: "Link copied",
     disconnect: "Disconnect",
+    exitDemo: "Exit demo",
     ownTaste: "See your own taste",
   },
   views: {

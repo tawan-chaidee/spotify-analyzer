@@ -141,6 +141,14 @@
     >
       {CONTENT.dashboard.disconnect}
     </Button>
+  {:else if mode === "mock" && ondisconnect}
+    <Button
+      variant="ghost"
+      class="border border-line/80 bg-secondary/80 px-3 py-1.5 text-xs sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:text-sm"
+      onclick={ondisconnect}
+    >
+      {CONTENT.dashboard.exitDemo}
+    </Button>
   {/if}
 {/snippet}
 
