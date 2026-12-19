@@ -127,8 +127,10 @@ spotify-curate/
 │   │
 │   └── app/                          # MODULE 5: Orchestration & Agent-First CLI
 │       ├── errors.ts                 # Typed CliError with semantic exit codes & fixCommand
-│       ├── workflows.ts              # inspect, enrich, analyze, patch, createPlaylist, reorder, restore
-│       └── cli.ts                    # Citty command definitions + auto-JSON / stderr formatting
+│       ├── format.ts                 # Human & JSON CLI formatters
+│       ├── workflows/                # Domain workflows (discovery, curation, mutations, shared)
+│       ├── commands/                 # Citty subcommand definitions (discovery, curation, mutations, shared)
+│       └── cli.ts                    # Thin CLI entrypoint wiring subcommands
 │
 ├── test/
 │   ├── reorder.test.ts
@@ -329,7 +331,7 @@ spotify-curate restore PLAYLIST_ID --backup FILE [--source FILE] [--yes]
 ## 8. Extension Path (Future Work)
 
 - **SQLite Storage Swap:** Replace `storage/cache.ts` with Node's built-in `node:sqlite` for cross-playlist SQL queries without touching any other module.
-- **MCP Server Surface:** Add a thin `src/app/mcp.ts` exposing the exact same `workflows.ts` functions over stdio MCP.
+- **MCP Server Surface:** Add a thin `src/app/mcp.ts` exposing the exact same `workflows/` functions over stdio MCP.
 - **Golden Edge-Case Eval Harness:** Curate 10–15 tricky tracks (`Musketeers`, `Season Five`, `Sheranut`, `J Jetrin`, `Peacemaker` OST, `Slot Machine`) as a regression suite for collectors and `analyzer/`.
 - **Richer Artist Metadata in `AnalysisPack`:** Surface compact artist context already fetched by the Wikipedia collector (`description`, short 1-sentence `bio`, origin/scene, active era, and Wikidata ID) directly on `artists[id]` so the LLM gets immediate cultural/scene context for lesser-known and local artists.
 - **Local Audio Analysis:** Optional `ffmpeg` spectral brightness + dynamic range pass over cached 30s Deezer previews for objective sonic energy on obscure tracks.

@@ -1,0 +1,108 @@
+import { defineCommand } from "citty";
+import { emitSuccess } from "../../harness/cli.ts";
+import { formatInspectHuman, formatPlaylistsHuman } from "../format.ts";
+import {
+  workflowAuthLogin,
+  workflowAuthStatus,
+  workflowInspect,
+  workflowPlaylists,
+} from "../workflows/index.ts";
+import { commonOutputArgs, executeAction } from "./shared.ts";
+
+export const authCommand = defineCommand({
+  meta: { name: "auth", description: "Manage Spotify PKCE authentication" },
+  subCommands: {
+    status: defineCommand({
+      meta: { name: "status", description: "Check local Spotify session status" },
+      args: { ...commonOutputArgs },
+      async run({ args }) {
+        await executeAction(args, undefined, async () => {
+          const status = await workflowAuthStatus();
+          emitSuccess(args, { session: status }, () =>
+            status.connected
+              ? `Connected (client ${status.clientId}, expires ${status.expiresAt})`
+              : `Not connected (${status.configPath})`,
+          );
+        });
+      },
+    }),
+    login: defineCommand({
+      meta: { name: "login", description: "Authorize with Spotify via PKCE" },
+      args: {
+        ...commonOutputArgs,
+        "client-id": {
+          type: "string",
+          description: "32-char Spotify Client ID (or SPOTIFY_CLIENT_ID)",
+        },
+        port: { type: "string", description: "Local callback port (default 43821)" },
+      },
+      async run({ args }) {
+        await executeAction(args, undefined, async () => {
+          const clientId = String(args["client-id"] || process.env.SPOTIFY_CLIENT_ID || "");
+          const port = args.port ? Number(args.port) : undefined;
+          const summary = await workflowAuthLogin({
+            clientId,
+            port,
+            onAuthorizationUrl: (url) => {
+              process.stderr.write(`Open this URL to authorize Spotify:\n${url}\n`);
+            },
+          });
+          emitSuccess(
+            args,
+            { session: summary },
+            () => `Connected Spotify session (${summary.configPath})`,
+          );
+        });
+      },
+    }),
+  },
+});
+
+export const playlistsCommand = defineCommand({
+  meta: {
+    name: "playlists",
+    description: "List the signed-in user's Spotify playlists (and virtual targets)",
+  },
+  args: {
+    ...commonOutputArgs,
+    limit: { type: "string", description: "Max playlists to return (default: 50, max: 200)" },
+  },
+  async run({ args }) {
+    await executeAction(args, undefined, async () => {
+      const res = await workflowPlaylists({
+        limit: args.limit ? Number(args.limit) : undefined,
+      });
+      emitSuccess(args, res, () => formatPlaylistsHuman(res.playlists));
+    });
+  },
+});
+
+export const inspectCommand = defineCommand({
+  meta: {
+    name: "inspect",
+    description: "Inspect a Spotify target (playlist ID, top:4w|6m|1y, liked) or local snapshot",
+  },
+  args: {
+    ...commonOutputArgs,
+    target: {
+      type: "positional",
+      required: true,
+      description: "Playlist ID, playlist:<ID>, top:4w|6m|1y, liked, or demo",
+    },
+    source: { type: "string", description: "Read from local snapshot JSON file" },
+    output: { type: "string", description: "Write normalized snapshot JSON to file" },
+    limit: { type: "string", description: "Max tracks for top/liked targets" },
+  },
+  async run({ args }) {
+    const target = String(args.target);
+    await executeAction(args, target, async () => {
+      const res = await workflowInspect({
+        target,
+        sourcePath: args.source,
+        outputPath: args.output,
+        limit: args.limit ? Number(args.limit) : undefined,
+      });
+      emitSuccess(args, res, () => formatInspectHuman(res.playlist, res.savedTo));
+    });
+  },
+});

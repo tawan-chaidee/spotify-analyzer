@@ -106,3 +106,40 @@ export function formatReorderDryRunHuman(params: {
       : ["Playlist is already in the desired order."]),
   ].join("\n");
 }
+
+export function formatReorderAppliedHuman(res: {
+  appliedMoves: number;
+  playlistId: string;
+  previousSnapshotId: string;
+  snapshotId: string;
+  verified: boolean;
+  backupPath: string;
+}): string {
+  return [
+    `Applied ${res.appliedMoves} moves to ${res.playlistId}.`,
+    `Previous snapshot: ${res.previousSnapshotId}`,
+    `Current snapshot: ${res.snapshotId}`,
+    `Live track-ID sequence verified: ${res.verified ? "yes" : "NO (mismatch!)"}`,
+    `Backup: ${res.backupPath}`,
+  ].join("\n");
+}
+
+export function formatRemoveTracksDryRunHuman(res: {
+  playlistName: string;
+  playlistId: string;
+  removeCount: number;
+  tracksToRemove: Array<{
+    position: number;
+    trackId: string;
+    name: string;
+    artists: string[];
+  }>;
+}): string {
+  return [
+    `Dry run: would remove ${res.removeCount} track(s) from ${res.playlistName} (${res.playlistId}):`,
+    ...res.tracksToRemove.map(
+      (t) => `  #${t.position + 1} ${t.name} — ${t.artists.join(", ")} (${t.trackId})`,
+    ),
+    "Pass --yes to delete.",
+  ].join("\n");
+}

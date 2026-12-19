@@ -1,0 +1,215 @@
+import { defineCommand } from "citty";
+import { emitSuccess } from "../../harness/cli.ts";
+import {
+  formatRemoveTracksDryRunHuman,
+  formatReorderAppliedHuman,
+  formatReorderDryRunHuman,
+} from "../format.ts";
+import {
+  workflowAddTracks,
+  workflowCreatePlaylist,
+  workflowEditPlaylist,
+  workflowRemoveTracks,
+  workflowReorder,
+  workflowRestore,
+} from "../workflows/index.ts";
+import { commonOutputArgs, executeAction, parseCsvList, parseOptionalBoolean } from "./shared.ts";
+
+export const createPlaylistCommand = defineCommand({
+  meta: {
+    name: "create-playlist",
+    description: "Create a new private Spotify playlist from a snapshot and plan",
+  },
+  args: {
+    ...commonOutputArgs,
+    name: { type: "string", required: true, description: "New playlist name" },
+    description: { type: "string", description: "Optional playlist description" },
+    source: { type: "string", required: true, description: "Source snapshot JSON" },
+    order: { type: "string", required: true, description: "Reorder plan JSON" },
+    yes: { type: "boolean", description: "Execute live creation on Spotify" },
+  },
+  async run({ args }) {
+    await executeAction(args, undefined, async () => {
+      const res = await workflowCreatePlaylist({
+        name: String(args.name),
+        description: args.description,
+        sourcePath: String(args.source),
+        orderPath: String(args.order),
+        yes: Boolean(args.yes),
+      });
+      emitSuccess(args, res, () =>
+        res.dryRun
+          ? `Dry run: would create private playlist "${res.name}" (${res.totalTracks} tracks). Pass --yes to create.`
+          : `Created private playlist "${res.name}" (${res.totalTracks} tracks): ${res.url}`,
+      );
+    });
+  },
+});
+
+export const addTracksCommand = defineCommand({
+  meta: {
+    name: "add-tracks",
+    description: "Add tracks to a Spotify playlist (dry-run by default; pass --yes to apply)",
+  },
+  args: {
+    ...commonOutputArgs,
+    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    tracks: {
+      type: "string",
+      required: true,
+      description: "Comma-separated Spotify track IDs, URLs, or URIs",
+    },
+    position: { type: "string", description: "Optional 0-indexed insertion position" },
+    source: { type: "string", description: "Optional local snapshot JSON for dry-run" },
+    yes: { type: "boolean", description: "Apply addition to live Spotify playlist" },
+  },
+  async run({ args }) {
+    const playlistId = String(args.playlistId);
+    await executeAction(args, playlistId, async () => {
+      const res = await workflowAddTracks({
+        playlistId,
+        tracks: parseCsvList(args.tracks),
+        position: args.position !== undefined ? Number(args.position) : undefined,
+        sourcePath: args.source,
+        yes: Boolean(args.yes),
+      });
+      emitSuccess(args, res, () =>
+        res.dryRun
+          ? `Dry run: would add ${res.urisToAdd.length} track(s) to ${res.playlistName} (${res.playlistId}). Pass --yes to apply.`
+          : `Added ${res.addedCount} track(s) to ${res.playlistName} (backup: ${res.backupPath}). Undo: ${res.undoCommand}`,
+      );
+    });
+  },
+});
+
+export const removeTracksCommand = defineCommand({
+  meta: {
+    name: "remove-tracks",
+    description: "Remove tracks from a Spotify playlist (dry-run by default; pass --yes to delete)",
+  },
+  args: {
+    ...commonOutputArgs,
+    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    tracks: {
+      type: "string",
+      required: true,
+      description: "Comma-separated Spotify track IDs, URLs, or URIs to remove",
+    },
+    source: { type: "string", description: "Optional local snapshot JSON for dry-run" },
+    yes: { type: "boolean", description: "Apply deletion to live Spotify playlist" },
+  },
+  async run({ args }) {
+    const playlistId = String(args.playlistId);
+    await executeAction(args, playlistId, async () => {
+      const res = await workflowRemoveTracks({
+        playlistId,
+        tracks: parseCsvList(args.tracks),
+        sourcePath: args.source,
+        yes: Boolean(args.yes),
+      });
+      emitSuccess(args, res, () =>
+        res.dryRun
+          ? formatRemoveTracksDryRunHuman(res)
+          : `Removed ${res.removedCount} track(s) from ${res.playlistName} (backup: ${res.backupPath}). Undo: ${res.undoCommand}`,
+      );
+    });
+  },
+});
+
+export const editPlaylistCommand = defineCommand({
+  meta: {
+    name: "edit-playlist",
+    description:
+      "Edit a playlist's name, description, or visibility (dry-run by default; pass --yes to apply)",
+  },
+  args: {
+    ...commonOutputArgs,
+    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    name: { type: "string", description: "New playlist name" },
+    description: { type: "string", description: "New playlist description" },
+    public: { type: "string", description: "Visibility: true | false" },
+    yes: { type: "boolean", description: "Apply metadata edit to live Spotify playlist" },
+  },
+  async run({ args }) {
+    const playlistId = String(args.playlistId);
+    await executeAction(args, playlistId, async () => {
+      const res = await workflowEditPlaylist({
+        playlistId,
+        name: args.name,
+        description: args.description,
+        isPublic: parseOptionalBoolean(args.public),
+        yes: Boolean(args.yes),
+      });
+      emitSuccess(args, res, () =>
+        res.dryRun
+          ? `Dry run: would update ${res.playlistName} (${res.playlistId}): ${JSON.stringify(res.changes)}. Pass --yes to apply.`
+          : `Updated playlist ${res.playlistId}: ${JSON.stringify(res.changes)}`,
+      );
+    });
+  },
+});
+
+export const reorderCommand = defineCommand({
+  meta: { name: "reorder", description: "Preview or safely apply a validated reorder plan" },
+  args: {
+    ...commonOutputArgs,
+    playlistId: { type: "positional", required: true, description: "Spotify playlist ID or demo" },
+    source: { type: "string", description: "Offline playlist snapshot JSON" },
+    order: { type: "string", required: true, description: "Reorder plan JSON (or `-` for stdin)" },
+    view: { type: "string", description: "Preview format: moves | final (default: moves)" },
+    yes: { type: "boolean", description: "Apply live mutation (creates backup & verifies)" },
+  },
+  async run({ args }) {
+    const playlistId = String(args.playlistId);
+    await executeAction(args, playlistId, async () => {
+      const view = args.view === "final" ? "final" : "moves";
+      const res = await workflowReorder({
+        playlistId,
+        sourcePath: args.source,
+        orderPath: String(args.order),
+        view,
+        yes: Boolean(args.yes),
+      });
+      emitSuccess(args, res, () =>
+        res.dryRun
+          ? formatReorderDryRunHuman({
+              playlistName: res.playlist.name,
+              playlistId: res.playlist.id,
+              snapshotId: res.playlist.snapshotId,
+              moveCount: res.moveCount,
+              view: res.view,
+              moves: res.moves,
+              finalOrder: res.finalOrder,
+            })
+          : formatReorderAppliedHuman(res),
+      );
+    });
+  },
+});
+
+export const restoreCommand = defineCommand({
+  meta: { name: "restore", description: "Restore a live playlist order from a saved backup" },
+  args: {
+    ...commonOutputArgs,
+    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    source: { type: "string", description: "Offline current snapshot JSON (dry-run)" },
+    backup: { type: "string", required: true, description: "Saved backup snapshot JSON" },
+    yes: { type: "boolean", description: "Apply restore to live Spotify playlist" },
+  },
+  async run({ args }) {
+    const playlistId = String(args.playlistId);
+    await executeAction(args, playlistId, async () => {
+      const res = await workflowRestore({
+        playlistId,
+        sourcePath: args.source,
+        backupPath: String(args.backup),
+        yes: Boolean(args.yes),
+      });
+      emitSuccess(args, res, () =>
+        res.dryRun
+          ? `Dry run restore for ${res.playlist.name}: ${res.moveCount} moves needed. Pass --yes to apply.`
+          : `Restored ${res.playlistId} in ${res.appliedMoves} moves (pre-restore backup: ${res.backupPath}).`,
+      );
+    });
+  },
+});
