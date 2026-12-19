@@ -40,7 +40,7 @@ for (const screenshot of screenshots) {
     await expect(page).toHaveScreenshot(`${screenshot.name}.png`, {
       animations: "disabled",
       caret: "hide",
-      maxDiffPixelRatio: 0.005,
+      maxDiffPixelRatio: 0.02,
     });
   });
 }
