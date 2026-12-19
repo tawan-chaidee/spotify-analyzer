@@ -10,9 +10,10 @@
   >
   <meta name="theme-color" content="#0b0d0c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- HTTP _headers enforces stricter style-src 'self' in production; 'unsafe-inline' is kept here for Vite dev-mode HMR <style> injection. -->
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; connect-src 'self' https://api.spotify.com https://accounts.spotify.com; img-src 'self' https://i.scdn.co https://mosaic.scdn.co https://*.spotifycdn.com data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'"
+    content="default-src 'self'; connect-src 'self' https://api.spotify.com https://accounts.spotify.com; img-src 'self' https://i.scdn.co https://mosaic.scdn.co https://*.spotifycdn.com; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
   >
   <title>Spotify Top Explorer</title>
 </head>

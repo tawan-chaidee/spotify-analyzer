@@ -15,6 +15,7 @@ describe("URL safety", () => {
     expect(safeArtworkUrl("/test-fixtures/covers/album-01.svg")).toContain(
       "/test-fixtures/covers/album-01.svg",
     );
+    expect(safeArtworkUrl("/arbitrary-path/image.png")).toBeNull();
     expect(safeArtworkUrl("https://i.scdn.co/image/example")).toContain(
       "i.scdn.co",
     );

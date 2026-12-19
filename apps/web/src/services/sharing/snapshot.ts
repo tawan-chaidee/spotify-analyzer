@@ -31,6 +31,8 @@ function compactArtist(artist: Artist): CompactArtist {
 }
 
 const SAFE_SPOTIFY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_ITEMS_PER_RANGE = 50;
+const MAX_STRING_LENGTH = 512;
 
 function safeSpotifyEntityUrl(
   type: "album" | "artist" | "track",
@@ -43,7 +45,9 @@ function asString(value: unknown, label: string): string {
   if (typeof value !== "string") {
     throw new Error(`Invalid share snapshot: expected string for ${label}.`);
   }
-  return value;
+  return value.length > MAX_STRING_LENGTH
+    ? value.slice(0, MAX_STRING_LENGTH)
+    : value;
 }
 
 function asStringArray(value: unknown, label: string): string[] {
@@ -64,7 +68,10 @@ function expandTrack(row: unknown): Track {
   const albumTitle = asString(row[4], "track.albumTitle");
   const releaseDate = asString(row[5], "track.releaseDate");
   const imageUrl = asString(row[6], "track.imageUrl");
-  const durationMs = typeof row[7] === "number" && Number.isFinite(row[7]) ? row[7] : 0;
+  const durationMs =
+    typeof row[7] === "number" && Number.isFinite(row[7]) && row[7] >= 0
+      ? row[7]
+      : 0;
   const explicit = row[8];
   return {
     id,
@@ -130,6 +137,9 @@ function readRangeRows(
   if (rows === undefined) return [];
   if (!Array.isArray(rows)) {
     throw new Error(`Invalid share snapshot: expected array for ${range}.`);
+  }
+  if (rows.length > MAX_ITEMS_PER_RANGE) {
+    throw new Error(`Invalid share snapshot: too many entries for ${range}.`);
   }
   return rows;
 }

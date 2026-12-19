@@ -35,16 +35,25 @@
   let clientId = $state("");
   let inputError = $state("");
   let copyStatus = $state("");
+  let copyTimer: number | undefined;
 
   $effect.pre(() => {
     clientId = initialClientId;
+  });
+
+  $effect(() => () => {
+    if (copyTimer !== undefined) window.clearTimeout(copyTimer);
   });
 
   async function copyRedirectUri() {
     try {
       await copyText(redirectUri);
       copyStatus = CONTENT.connection.copied;
-      window.setTimeout(() => (copyStatus = ""), 2_000);
+      if (copyTimer !== undefined) window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => {
+        copyStatus = "";
+        copyTimer = undefined;
+      }, 2_000);
     } catch {
       copyStatus = CONTENT.connection.copyFailed;
     }
@@ -182,6 +191,7 @@
   {#if inputError}
     <p
       id="spotify-client-id-error"
+      role="alert"
       class="mb-0 mt-1.5 text-sm text-danger"
     >
       {inputError}

@@ -1,16 +1,16 @@
 import {
+  buildSpotifyAuthorizeUrl,
   computePkceChallenge,
   createPkceVerifier,
-  DEFAULT_SPOTIFY_AUTHORIZE_URL,
-  DEFAULT_SPOTIFY_TOKEN_URL,
+  exchangeSpotifyAuthCode,
+  refreshSpotifyAccessToken,
+  type SpotifyTokenResponse,
 } from "@spotify-suite/core";
 import type {
   StoredSpotifyAuth,
   StoredSpotifyAuthWithPersistence,
 } from "../models/auth";
 
-const AUTHORIZE_URL = DEFAULT_SPOTIFY_AUTHORIZE_URL;
-const TOKEN_URL = DEFAULT_SPOTIFY_TOKEN_URL;
 const TOKEN_KEY = "spotify-top-explorer-token";
 export const AUTH_TOKEN_STORAGE_KEY = TOKEN_KEY;
 const VERIFIER_KEY = "spotify-top-explorer-verifier";
@@ -20,7 +20,19 @@ const CALLBACK_CLIENT_ID_KEY =
   "spotify-top-explorer-callback-client-id";
 const LOCAL_CALLBACK_PATH = "/callback";
 const EXPIRY_BUFFER_MS = 60_000;
+const TOKEN_TIMEOUT_MS = 15_000;
 const MAX_PERSISTENT_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Spotify authorization was cancelled.",
+  invalid_request: "Spotify rejected the authorization request.",
+  unauthorized_client: "This Spotify app is not authorized for this request.",
+  unsupported_response_type: "Spotify authorization configuration is invalid.",
+  invalid_scope: "Requested Spotify permissions are invalid.",
+  server_error: "Spotify encountered a server error. Please try again.",
+  temporarily_unavailable:
+    "Spotify authorization is temporarily unavailable. Please try again.",
+};
 const SPOTIFY_SCOPES = [
   "user-top-read",
   "playlist-read-private",
@@ -111,8 +123,9 @@ export function readAuth(
         typeof parsed.accessTokenExpiresAt === "number" &&
         (!persistent ||
           !now ||
-          typeof parsed.refreshTokenIssuedAt !== "number" ||
-          now() - parsed.refreshTokenIssuedAt <= MAX_PERSISTENT_SESSION_MS)
+          (typeof parsed.refreshTokenIssuedAt === "number" &&
+            Number.isFinite(parsed.refreshTokenIssuedAt) &&
+            now() - parsed.refreshTokenIssuedAt <= MAX_PERSISTENT_SESSION_MS))
       ) {
         return { ...parsed, persistent };
       }
@@ -168,41 +181,15 @@ export function createAuthService({
     refreshPromise = null;
     clearAuth();
   }
-  async function tokenRequest(
-    body: Record<string, string>,
-  ): Promise<Record<string, unknown>> {
-    const response = await fetchImpl(TOKEN_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams(body),
-    });
-    const data = (await response.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    if (!response.ok) {
-      throw new Error(
-        String(
-          data.error_description ||
-            data.error ||
-            "Spotify token request failed.",
-        ),
-      );
-    }
-    return data;
-  }
-
   function tokenFromResponse(
-    token: Record<string, unknown>,
+    token: SpotifyTokenResponse,
     previous?: StoredSpotifyAuthWithPersistence,
   ): StoredSpotifyAuthWithPersistence {
-    const accessToken = String(token.access_token || "");
+    const accessToken = token.access_token;
     if (!accessToken) {
       throw new Error("Spotify token response did not include an access token.");
     }
-    const grantedRefreshToken = String(token.refresh_token || "");
+    const grantedRefreshToken = token.refresh_token || "";
     const refreshToken = grantedRefreshToken || previous?.refreshToken || "";
     const issuedAt =
       grantedRefreshToken || !previous ? now() : previous.refreshTokenIssuedAt;
@@ -229,10 +216,11 @@ export function createAuthService({
 
     const generation = authGeneration;
     try {
-      const response = await tokenRequest({
-        client_id: clientId,
-        grant_type: "refresh_token",
-        refresh_token: current.refreshToken,
+      const response = await refreshSpotifyAccessToken({
+        clientId,
+        refreshToken: current.refreshToken,
+        fetchImpl,
+        timeoutMs: TOKEN_TIMEOUT_MS,
       });
       if (generation !== authGeneration) {
         throw new Error("Spotify authorization was cleared.");
@@ -292,16 +280,15 @@ export function createAuthService({
       sessionStorage.setItem(PERSIST_KEY, remember ? "1" : "0");
       sessionStorage.setItem(CALLBACK_CLIENT_ID_KEY, clientId);
 
-      const params = new URLSearchParams({
-        client_id: clientId,
-        response_type: "code",
-        redirect_uri: callback,
-        scope: SPOTIFY_SCOPES,
-        state,
-        code_challenge_method: "S256",
-        code_challenge: challenge,
-      });
-      navigate(`${AUTHORIZE_URL}?${params}`);
+      navigate(
+        buildSpotifyAuthorizeUrl({
+          clientId,
+          redirectUri: callback,
+          scope: SPOTIFY_SCOPES,
+          state,
+          codeChallenge: challenge,
+        }),
+      );
       return "redirecting";
     },
 
@@ -316,7 +303,10 @@ export function createAuthService({
       const error = params.get("error");
       if (error) {
         clearServiceAuth();
-        throw new Error(`Spotify authorization failed: ${error}`);
+        throw new Error(
+          OAUTH_ERROR_MESSAGES[error] ??
+            "Spotify authorization failed. Please try again.",
+        );
       }
       const expectedState = sessionStorage.getItem(STATE_KEY);
       const actualState = params.get("state");
@@ -336,12 +326,13 @@ export function createAuthService({
       }
 
       try {
-        const token = await tokenRequest({
-          client_id: clientId,
-          grant_type: "authorization_code",
+        const token = await exchangeSpotifyAuthCode({
+          clientId,
           code,
-          redirect_uri: callback,
-          code_verifier: verifier,
+          redirectUri: callback,
+          codeVerifier: verifier,
+          fetchImpl,
+          timeoutMs: TOKEN_TIMEOUT_MS,
         });
         tokenFromResponse(token);
       } finally {
@@ -363,7 +354,7 @@ export function createMockAuthService({
     clearAuth,
 
     async getAccessToken(): Promise<string> {
-      const current = readAuth(clientId);
+      const current = readAuth(clientId, now);
       if (!current) {
         throw new Error("Mock Spotify authorization has expired.");
       }

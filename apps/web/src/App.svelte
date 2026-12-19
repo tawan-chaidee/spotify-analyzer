@@ -48,7 +48,12 @@
     DATA_SOURCE === "mock" ? "mock" : "private",
   );
   let shareStatus = $state("");
+  let shareTimer: number | undefined;
   const callback = $derived(redirectUri());
+
+  $effect(() => () => {
+    if (shareTimer !== undefined) window.clearTimeout(shareTimer);
+  });
 
   function initialPage(): AppPage {
     if (hasShareHash() || APP_MODE === "demo") return "booting";
@@ -261,7 +266,11 @@
       const url = await createShareUrl(dashboardRuntime.controller.data);
       await copyText(url);
       shareStatus = CONTENT.dashboard.copied;
-      window.setTimeout(() => (shareStatus = ""), 3_500);
+      if (shareTimer !== undefined) window.clearTimeout(shareTimer);
+      shareTimer = window.setTimeout(() => {
+        shareStatus = "";
+        shareTimer = undefined;
+      }, 3_500);
     } catch (error) {
       shareStatus =
         error instanceof Error ? error.message : "Unable to create share link.";

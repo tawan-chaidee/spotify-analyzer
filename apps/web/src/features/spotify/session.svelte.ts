@@ -1,5 +1,4 @@
 import {
-  clearAuth,
   createAuthService,
   createMockAuthService,
   type LoginStart,
@@ -102,13 +101,13 @@ export class SpotifySession {
       return false;
     }
 
-    clearAuth();
+    this.auth.clearAuth();
     return this.start(this.auth);
   }
 
   async connectWithOwnApp(clientId: string): Promise<boolean> {
     try {
-      if (this.selectedApp?.clientId !== clientId) clearAuth();
+      if (this.selectedApp?.clientId !== clientId) this.auth.clearAuth();
       this.selectedApp = saveOwnSpotifyApp(clientId);
       return await this.start(
         this.createAuth(this.selectedApp.clientId),
@@ -121,7 +120,7 @@ export class SpotifySession {
 
   async connectWithOwnerApp(): Promise<boolean> {
     try {
-      if (this.selectedApp?.clientId !== this.ownerClientId) clearAuth();
+      if (this.selectedApp?.clientId !== this.ownerClientId) this.auth.clearAuth();
       this.selectedApp = saveOwnerSpotifyApp(this.ownerClientId);
       return await this.start(
         this.createAuth(this.selectedApp.clientId),
@@ -134,7 +133,7 @@ export class SpotifySession {
 
   async completeCallback(params: URLSearchParams): Promise<boolean> {
     if (!this.selectedApp) {
-      clearAuth();
+      this.auth.clearAuth();
       this.message = CONTENT.connection.initialMessage;
       this.isError = true;
       return false;
@@ -167,14 +166,14 @@ export class SpotifySession {
   }
 
   disconnect(): void {
-    clearAuth();
+    this.auth.clearAuth();
     this.busy = false;
     this.isError = false;
     this.message = this.readyOrInitialMessage();
   }
 
   changeApp(): void {
-    clearAuth();
+    this.auth.clearAuth();
     clearSpotifyApp();
     this.selectedApp = null;
     this.busy = false;

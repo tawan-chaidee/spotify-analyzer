@@ -33,7 +33,7 @@ const EMPTY_DATA: ListeningData = {
 };
 
 export class DashboardController {
-  data = $state<ListeningData>(EMPTY_DATA);
+  data = $state.raw<ListeningData>(EMPTY_DATA);
   selection = $state<DashboardSelection>({
     type: "tracks",
     range: "medium_term",
@@ -41,9 +41,9 @@ export class DashboardController {
   loading = $state(false);
   error = $state<string | null>(null);
   view = $state<DashboardView>("listening");
-  playlists = $state<PlaylistSummary[]>([]);
+  playlists = $state.raw<PlaylistSummary[]>([]);
   selectedPlaylistId = $state<string | null>(null);
-  playlistTracks = $state<Record<string, PlaylistTrack[]>>({});
+  playlistTracks = $state.raw<Record<string, PlaylistTrack[]>>({});
   playlistsLoading = $state(false);
   playlistTracksLoading = $state(false);
   playlistsError = $state("");

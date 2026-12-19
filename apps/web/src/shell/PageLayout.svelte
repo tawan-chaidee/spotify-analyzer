@@ -20,7 +20,7 @@
       class="border border-line/80 bg-main/55 px-6 py-6 max-[560px]:px-4 max-[560px]:py-4"
     >
       <PageHeader {actions} />
-      {@render children()}
+      <main>{@render children()}</main>
     </div>
   </div>
 </div>

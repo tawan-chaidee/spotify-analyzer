@@ -52,9 +52,10 @@
       {href}
       target="_blank"
       rel="noopener noreferrer"
-      class="grid min-h-[7rem] grid-cols-[68px_minmax(0,1fr)] items-center gap-3 p-3.5 text-inherit no-underline sm:min-h-35 sm:grid-cols-[108px_minmax(0,1fr)] sm:gap-5 sm:p-[18px]"
+      class="grid min-h-[7rem] grid-cols-[68px_minmax(0,1fr)] items-center gap-3 p-3.5 text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-highlight sm:min-h-35 sm:grid-cols-[108px_minmax(0,1fr)] sm:gap-5 sm:p-[18px]"
     >
       {@render content()}
+      <span class="sr-only">Opens in a new tab.</span>
     </a>
   {:else}
     <div
