@@ -5,6 +5,8 @@ import {
   computePkceChallenge,
   createPkceVerifier,
   createSpotifyHttp,
+  exchangeSpotifyAuthCode,
+  refreshSpotifyAccessToken,
   SpotifyApiError,
   spotifyWebUrl,
 } from "../src/index.ts";
@@ -78,4 +80,103 @@ test("createSpotifyHttp retries once on 401, surfaces 429 SpotifyApiError, and b
     () => rateLimited.request("/me"),
     (err: unknown) => err instanceof SpotifyApiError && err.status === 429 && err.retryAfter === "12",
   );
+});
+
+test("exchangeSpotifyAuthCode and refreshSpotifyAccessToken handle form posts and errors", async () => {
+  const received: Array<{ url: string; body: string }> = [];
+  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+    const body = init?.body ? String(init.body) : "";
+    received.push({ url: String(url), body });
+    if (body.includes("code=bad")) {
+      return new Response(
+        JSON.stringify({ error: "invalid_grant", error_description: "Code expired." }),
+        { status: 400 },
+      );
+    }
+    if (body.includes("code=no-token")) {
+      return new Response(JSON.stringify({ expires_in: 3600 }), { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({
+        access_token: "acc-123",
+        refresh_token: "ref-456",
+        expires_in: 3600,
+        scope: "user-top-read",
+      }),
+      { status: 200 },
+    );
+  }) as typeof fetch;
+
+  const exchanged = await exchangeSpotifyAuthCode({
+    clientId: "cid",
+    code: "good",
+    redirectUri: "http://127.0.0.1:43821/callback",
+    codeVerifier: "ver",
+    fetchImpl,
+  });
+  assert.equal(exchanged.access_token, "acc-123");
+  assert.equal(exchanged.refresh_token, "ref-456");
+  assert.ok(received[0].body.includes("grant_type=authorization_code"));
+
+  const refreshed = await refreshSpotifyAccessToken({
+    clientId: "cid",
+    refreshToken: "ref-456",
+    fetchImpl,
+  });
+  assert.equal(refreshed.access_token, "acc-123");
+  assert.ok(received[1].body.includes("grant_type=refresh_token"));
+
+  await assert.rejects(
+    () =>
+      exchangeSpotifyAuthCode({
+        clientId: "cid",
+        code: "bad",
+        redirectUri: "http://127.0.0.1:43821/callback",
+        codeVerifier: "ver",
+        fetchImpl,
+      }),
+    /Code expired\./,
+  );
+
+  await assert.rejects(
+    () =>
+      exchangeSpotifyAuthCode({
+        clientId: "cid",
+        code: "no-token",
+        redirectUri: "http://127.0.0.1:43821/callback",
+        codeVerifier: "ver",
+        fetchImpl,
+      }),
+    /Spotify token request failed/,
+  );
+});
+
+test("createSpotifyHttp retries 429 once, handles 204, and rejects insecure non-loopback baseUrl", async () => {
+  const insecure = createSpotifyHttp({
+    getAccessToken: async () => "tok",
+    baseUrl: "http://api.spotify.com/v1",
+  });
+  await assert.rejects(() => insecure.request("/me"), /insecure HTTP/);
+
+  let attempts = 0;
+  const retryClient = createSpotifyHttp({
+    getAccessToken: async () => "tok",
+    maxRateLimitRetries: 1,
+    fetchImpl: (async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response("", {
+          status: 429,
+          headers: { "Retry-After": "not-a-date" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    }) as typeof fetch,
+  });
+  const res = await retryClient.request<null>("/playlists/p1", {
+    method: "PUT",
+    body: { name: "x" },
+  });
+  assert.equal(res, null);
+  assert.equal(attempts, 2);
 });

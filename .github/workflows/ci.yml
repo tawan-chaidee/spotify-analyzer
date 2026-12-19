@@ -26,7 +26,50 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm run verify
+      - name: Build & verify core (with coverage threshold)
+        run: |
+          npm run build:core
+          npm -w @spotify-suite/core run test:coverage 2>&1 | tee /tmp/core-cov.txt
+      - name: Typecheck, test (with coverage threshold) & build web
+        run: |
+          npm -w @spotify-suite/web run typecheck
+          npm -w @spotify-suite/web run test:coverage 2>&1 | tee /tmp/web-cov.txt
+          npm -w @spotify-suite/web run build
+      - name: Lint, typecheck, build & test curate (with coverage threshold)
+        run: |
+          npm -w spotify-curate run lint
+          npm -w spotify-curate run typecheck
+          npm -w spotify-curate run build
+          npm -w spotify-curate run test:coverage 2>&1 | tee /tmp/curate-cov.txt
+      - name: Write CI summary report
+        if: always()
+        run: |
+          {
+            echo "## Build, Coverage & Bundle Summary"
+            echo ""
+            echo "| Workspace | Lines | Branches | Functions | Floor |"
+            echo "| :--- | :---: | :---: | :---: | :--- |"
+            core_row=$(grep "all files" /tmp/core-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
+            curate_row=$(grep "all files" /tmp/curate-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
+            web_row=$(grep "All files" /tmp/web-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$3); gsub(/ /,"",$4); gsub(/ /,"",$5); print $5"% | "$3"% | "$4"%"}' || true)
+            echo "| \`@spotify-suite/core\` | ${core_row:-N/A | N/A | N/A} | 80% / 70% / 80% |"
+            echo "| \`@spotify-suite/web\` | ${web_row:-N/A | N/A | N/A} | 65% / 55% / 70% |"
+            echo "| \`spotify-curate\` | ${curate_row:-N/A | N/A | N/A} | 65% / 60% / 65% |"
+            echo ""
+            if [ -d apps/web/dist/assets ]; then
+              echo "### Production Web Bundle (\`apps/web/dist/assets\`)"
+              echo ""
+              echo "| File | Raw | Gzip |"
+              echo "| :--- | :---: | :---: |"
+              for f in apps/web/dist/assets/*.js apps/web/dist/assets/*.css; do
+                [ -f "$f" ] || continue
+                name=$(basename "$f")
+                raw=$(wc -c < "$f")
+                gz=$(gzip -c "$f" | wc -c)
+                printf "| \`%s\` | %.2f kB | %.2f kB |\n" "$name" "$(awk "BEGIN{print $raw/1024}")" "$(awk "BEGIN{print $gz/1024}")"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   e2e:
     name: Web E2E & visual regression (Playwright)
@@ -89,6 +132,17 @@ jobs:
           name: playwright-test-results
           path: apps/web/test-results/
           retention-days: 7
+      - name: Write E2E summary
+        if: always()
+        run: |
+          {
+            echo "## Web E2E (Playwright)"
+            if [ "${{ steps.scope.outputs.run_e2e }}" = "true" ]; then
+              echo "Result: **${{ job.status }}** (Chromium E2E + desktop/mobile visual baselines)"
+            else
+              echo "Result: **skipped** (no changes in \`apps/web\`, \`packages/core\`, or root config)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   audit:
     name: Production dependency audit
@@ -102,4 +156,14 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - run: npm audit --omit=dev --audit-level=high
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high 2>&1 | tee /tmp/audit.txt
+      - name: Write audit summary
+        if: always()
+        run: |
+          {
+            echo "## Production Dependency Audit"
+            echo '```text'
+            tail -n 15 /tmp/audit.txt 2>/dev/null || echo "No audit output captured."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
