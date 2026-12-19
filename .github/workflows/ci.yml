@@ -67,8 +67,8 @@ jobs:
             echo "| ${core_row:-N/A | N/A | N/A} | 80% / 70% / 80% |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  web:
-    name: "Web: typecheck, test & build"
+  web-build:
+    name: "Web: typecheck & build"
     needs: core
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -86,23 +86,14 @@ jobs:
         run: npm ci && npm run build:core
       - name: Typecheck (svelte-check)
         run: npm -w @spotify-suite/web run typecheck
-      - name: Unit tests & coverage (Vitest)
-        run: npm -w @spotify-suite/web run test:coverage 2>&1 | tee /tmp/web-cov.txt
       - name: Production bundle build (Vite)
         run: npm -w @spotify-suite/web run build
-      - name: Write web coverage & bundle summary
+      - name: Write production bundle summary
         if: always()
         run: |
           {
-            echo "## @spotify-suite/web"
-            echo ""
-            echo "| Lines | Branches | Functions | Floor |"
-            echo "| :---: | :---: | :---: | :--- |"
-            web_row=$(grep "All files" /tmp/web-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$3); gsub(/ /,"",$4); gsub(/ /,"",$5); print $5"% | "$3"% | "$4"%"}' || true)
-            echo "| ${web_row:-N/A | N/A | N/A} | 65% / 55% / 70% |"
-            echo ""
             if [ -d apps/web/dist/assets ]; then
-              echo "### Production Bundle (\`apps/web/dist/assets\`)"
+              echo "## Production Web Bundle (\`apps/web/dist/assets\`)"
               echo ""
               echo "| File | Raw | Gzip |"
               echo "| :--- | :---: | :---: |"
@@ -116,8 +107,154 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-  curate:
-    name: "Curate: lint, typecheck & test"
+  web-test:
+    name: "Web: unit tests & coverage"
+    needs: web-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        run: npm ci && npm run build:core
+      - name: Unit tests & coverage (Vitest)
+        run: npm -w @spotify-suite/web run test:coverage 2>&1 | tee /tmp/web-cov.txt
+      - name: Write web coverage summary
+        if: always()
+        run: |
+          {
+            echo "## @spotify-suite/web Coverage"
+            echo ""
+            echo "| Lines | Branches | Functions | Floor |"
+            echo "| :---: | :---: | :---: | :--- |"
+            web_row=$(grep "All files" /tmp/web-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$3); gsub(/ /,"",$4); gsub(/ /,"",$5); print $5"% | "$3"% | "$4"%"}' || true)
+            echo "| ${web_row:-N/A | N/A | N/A} | 65% / 55% / 70% |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e-functional:
+    name: "E2E: Functional flows"
+    needs: [core, web-build]
+    if: needs.core.outputs.run_e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        run: npm ci && npm run build:core
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx --workspace @spotify-suite/web playwright install-deps chromium
+          else
+            npx --workspace @spotify-suite/web playwright install --with-deps chromium
+          fi
+      - name: Run functional E2E specs (App · OAuth · Demo · Share)
+        run: npm -w @spotify-suite/web run test:e2e -- e2e/app.spec.ts e2e/oauth.spec.ts e2e/share.spec.ts e2e/demo.spec.ts
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-functional-results
+          path: apps/web/test-results/
+          retention-days: 7
+
+  e2e-visual:
+    name: "E2E: Visual regression"
+    needs: [core, web-build]
+    if: needs.core.outputs.run_e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        run: npm ci && npm run build:core
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx --workspace @spotify-suite/web playwright install-deps chromium
+          else
+            npx --workspace @spotify-suite/web playwright install --with-deps chromium
+          fi
+      - name: Run visual baseline specs (6 desktop & mobile snapshots)
+        run: npm -w @spotify-suite/web run test:e2e -- e2e/visual.spec.ts
+      - name: Upload visual diff artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-visual-results
+          path: apps/web/test-results/
+          retention-days: 7
+
+  e2e:
+    name: Web E2E & visual regression (Playwright)
+    needs: [core, e2e-functional, e2e-visual]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate E2E gate
+        env:
+          RUN_E2E: ${{ needs.core.outputs.run_e2e }}
+          FUNC_RESULT: ${{ needs.e2e-functional.result }}
+          VISUAL_RESULT: ${{ needs.e2e-visual.result }}
+        run: |
+          {
+            echo "## Web E2E Gate (Playwright)"
+            echo ""
+            if [ "$RUN_E2E" = "true" ]; then
+              echo "| Suite | Result |"
+              echo "| :--- | :---: |"
+              echo "| Functional flows (App · OAuth · Demo · Share) | \`$FUNC_RESULT\` |"
+              echo "| Visual regression (6 desktop & mobile baselines) | \`$VISUAL_RESULT\` |"
+            else
+              echo "Result: **skipped** (no changes in \`apps/web\`, \`packages/core\`, or root config)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$RUN_E2E" = "true" ]; then
+            if [ "$FUNC_RESULT" != "success" ] || [ "$VISUAL_RESULT" != "success" ]; then
+              echo "::error::E2E gate failed (functional=$FUNC_RESULT, visual=$VISUAL_RESULT)"
+              exit 1
+            fi
+          fi
+
+  curate-lint:
+    name: "Curate: lint & typecheck"
     needs: core
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -137,6 +274,24 @@ jobs:
         run: npm -w spotify-curate run lint
       - name: Typecheck (tsc)
         run: npm -w spotify-curate run typecheck
+
+  curate-test:
+    name: "Curate: build & unit tests"
+    needs: curate-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies & build core
+        run: npm ci && npm run build:core
       - name: Build CLI bundle
         run: npm -w spotify-curate run build
       - name: Unit tests & coverage (node:test)
@@ -145,69 +300,12 @@ jobs:
         if: always()
         run: |
           {
-            echo "## spotify-curate"
+            echo "## spotify-curate Coverage"
             echo ""
             echo "| Lines | Branches | Functions | Floor |"
             echo "| :---: | :---: | :---: | :--- |"
             curate_row=$(grep "all files" /tmp/curate-cov.txt 2>/dev/null | tail -n 1 | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2"% | "$3"% | "$4"%"}' || true)
             echo "| ${curate_row:-N/A | N/A | N/A} | 65% / 60% / 65% |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  e2e:
-    name: Web E2E & visual regression (Playwright)
-    needs: core
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        if: needs.core.outputs.run_e2e == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Node.js
-        if: needs.core.outputs.run_e2e == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - name: Install dependencies & build core
-        if: needs.core.outputs.run_e2e == 'true'
-        run: npm ci && npm run build:core
-      - name: Cache Playwright browsers
-        if: needs.core.outputs.run_e2e == 'true'
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: Install Playwright Chromium
-        if: needs.core.outputs.run_e2e == 'true'
-        run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            npx --workspace @spotify-suite/web playwright install-deps chromium
-          else
-            npx --workspace @spotify-suite/web playwright install --with-deps chromium
-          fi
-      - name: Run Playwright E2E & visual baselines
-        if: needs.core.outputs.run_e2e == 'true'
-        run: npm -w @spotify-suite/web run test:e2e
-      - name: Upload Playwright failure artifacts
-        if: failure() && needs.core.outputs.run_e2e == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-test-results
-          path: apps/web/test-results/
-          retention-days: 7
-      - name: Write E2E summary
-        if: always()
-        run: |
-          {
-            echo "## Web E2E (Playwright)"
-            if [ "${{ needs.core.outputs.run_e2e }}" = "true" ]; then
-              echo "Result: **${{ job.status }}** (Chromium E2E + 6 desktop/mobile visual baselines)"
-            else
-              echo "Result: **skipped** (no changes in \`apps/web\`, \`packages/core\`, or root config)"
-            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   audit:
@@ -239,7 +337,7 @@ jobs:
 
   verify:
     name: Build, lint, typecheck & unit tests
-    needs: [core, web, curate]
+    needs: [core, web-build, web-test, curate-lint, curate-test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -247,22 +345,26 @@ jobs:
       - name: Evaluate workspace verification gate
         env:
           CORE_RESULT: ${{ needs.core.result }}
-          WEB_RESULT: ${{ needs.web.result }}
-          CURATE_RESULT: ${{ needs.curate.result }}
+          WEB_BUILD_RESULT: ${{ needs.web-build.result }}
+          WEB_TEST_RESULT: ${{ needs.web-test.result }}
+          CURATE_LINT_RESULT: ${{ needs.curate-lint.result }}
+          CURATE_TEST_RESULT: ${{ needs.curate-test.result }}
         run: |
           {
             echo "## Workspace Verification Gate"
             echo ""
-            echo "| Workspace | Result |"
+            echo "| Job | Result |"
             echo "| :--- | :---: |"
-            echo "| \`@spotify-suite/core\` | \`$CORE_RESULT\` |"
-            echo "| \`@spotify-suite/web\` | \`$WEB_RESULT\` |"
-            echo "| \`spotify-curate\` | \`$CURATE_RESULT\` |"
+            echo "| Core: build, test & coverage | \`$CORE_RESULT\` |"
+            echo "| Web: typecheck & build | \`$WEB_BUILD_RESULT\` |"
+            echo "| Web: unit tests & coverage | \`$WEB_TEST_RESULT\` |"
+            echo "| Curate: lint & typecheck | \`$CURATE_LINT_RESULT\` |"
+            echo "| Curate: build & unit tests | \`$CURATE_TEST_RESULT\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for result in "$CORE_RESULT" "$WEB_RESULT" "$CURATE_RESULT"; do
+          for result in "$CORE_RESULT" "$WEB_BUILD_RESULT" "$WEB_TEST_RESULT" "$CURATE_LINT_RESULT" "$CURATE_TEST_RESULT"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-              echo "::error::Verification gate failed (core=$CORE_RESULT, web=$WEB_RESULT, curate=$CURATE_RESULT)"
+              echo "::error::Verification gate failed (core=$CORE_RESULT, web-build=$WEB_BUILD_RESULT, web-test=$WEB_TEST_RESULT, curate-lint=$CURATE_LINT_RESULT, curate-test=$CURATE_TEST_RESULT)"
               exit 1
             fi
           done
