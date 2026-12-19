@@ -29,15 +29,17 @@
   {#if model.type === "albums"}
     <AlbumRankingMethod />
   {/if}
-  <ol class="m-0 grid list-none p-0">
-    {#if model.rows.length === 0}
-      <li role="status" class="px-2 py-6 text-center text-muted">
-        {CONTENT.ranking.empty}
-      </li>
-    {:else}
-      {#each model.rows as row (`${row.rank}:${row.id}`)}
-        <RankingRow {row} showTrend={model.showTrend} />
-      {/each}
-    {/if}
-  </ol>
+  {#key `${model.type}:${model.range}`}
+    <ol class="m-0 grid list-none p-0 motion-safe:animate-[panel-in_220ms_ease-out]">
+      {#if model.rows.length === 0}
+        <li role="status" class="px-2 py-6 text-center text-muted">
+          {CONTENT.ranking.empty}
+        </li>
+      {:else}
+        {#each model.rows as row (`${row.rank}:${row.id}`)}
+          <RankingRow {row} showTrend={model.showTrend} />
+        {/each}
+      {/if}
+    </ol>
+  {/key}
 </Panel>
