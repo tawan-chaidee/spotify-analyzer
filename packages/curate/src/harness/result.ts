@@ -8,14 +8,3 @@ export function ok<T>(value: T): Result<T, never> {
 export function err<E>(error: E): Result<never, E> {
   return { ok: false, error };
 }
-
-export async function tryAsync<T, E = Error>(
-  fn: () => Promise<T>,
-  mapError: (error: unknown) => E = (e) => (e instanceof Error ? e : new Error(String(e))) as E,
-): Promise<Result<T, E>> {
-  try {
-    return ok(await fn());
-  } catch (error) {
-    return err(mapError(error));
-  }
-}

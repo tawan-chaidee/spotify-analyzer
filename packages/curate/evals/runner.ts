@@ -1,6 +1,6 @@
 import { setDefaultResultOrder } from "node:dns";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { runCli } from "../test/helpers/cli-runner.ts";
 import {
   createHermeticWorkspace,
@@ -115,17 +115,41 @@ async function callModel(messages: ChatMessage[]): Promise<ChatMessage> {
   return payload.choices[0].message;
 }
 
+const PATH_FLAG_NAMES = new Set(["--output", "--source", "--order", "--backup"]);
+
 /**
- * Rewrites relative `.spotify-reorder/...` paths into the sandbox dataDir so the agent
- * never writes artifacts into the real repository root during evals.
+ * Rewrites relative `.spotify-reorder/...` paths into the sandbox dataDir and rejects
+ * path traversal or external filesystem paths on file-path flags during evals.
  */
 function sandboxCliArgs(rawArgs: string[], dataDir: string): string[] {
-  return rawArgs.map((arg) => {
+  const root = resolve(dataDir);
+  const rewritten: string[] = [];
+
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const arg = rawArgs[i];
+    const prev = i > 0 ? rawArgs[i - 1] : "";
+
     if (arg.startsWith(".spotify-reorder/")) {
-      return join(dataDir, arg.slice(".spotify-reorder/".length));
+      const target = resolve(root, arg.slice(".spotify-reorder/".length));
+      if (target !== root && !target.startsWith(`${root}${sep}`)) {
+        throw new Error(`Sandbox rejected escaping path: ${arg}`);
+      }
+      rewritten.push(target);
+      continue;
     }
-    return arg;
-  });
+
+    if (PATH_FLAG_NAMES.has(prev)) {
+      const target = resolve(root, arg);
+      if (target !== root && !target.startsWith(`${root}${sep}`)) {
+        throw new Error(`Sandbox rejected external path for ${prev}: ${arg}`);
+      }
+      rewritten.push(target);
+      continue;
+    }
+
+    rewritten.push(arg);
+  }
+  return rewritten;
 }
 
 async function gradeTurn(params: {
@@ -258,8 +282,20 @@ async function runSingleJourneyTrial(
         if (toolCalls.length === 0) break;
 
         for (const call of toolCalls) {
+          let parsedArgs: Record<string, unknown>;
+          try {
+            parsedArgs = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+          } catch (error) {
+            const out = JSON.stringify({
+              ok: false,
+              error: `Invalid JSON tool arguments: ${error instanceof Error ? error.message : String(error)}`,
+            });
+            messages.push({ role: "tool", tool_call_id: call.id, content: out });
+            continue;
+          }
+
           if (call.function.name === "write_plan") {
-            const parsed = JSON.parse(call.function.arguments || "{}") as {
+            const parsed = parsedArgs as {
               filename?: string;
               playlistId?: string;
               baseSnapshotId?: string;
@@ -287,16 +323,27 @@ async function runSingleJourneyTrial(
             continue;
           }
 
-          const parsed = JSON.parse(call.function.arguments || "{}") as { args?: string[] };
+          const parsed = parsedArgs as { args?: string[] };
           const rawArgs = Array.isArray(parsed.args) ? parsed.args.map(String) : [];
-          const cliArgs = sandboxCliArgs(rawArgs, sandbox.dataDir);
-          const res = await runCli(cliArgs, sandbox.env);
-          const output = (res.stdout.trim() || res.stderr.trim() || "(no output)").slice(0, 24_000);
+          let output: string;
+          let exitCode = 0;
+          try {
+            const cliArgs = sandboxCliArgs(rawArgs, sandbox.dataDir);
+            const res = await runCli(cliArgs, sandbox.env);
+            exitCode = res.status;
+            output = (res.stdout.trim() || res.stderr.trim() || "(no output)").slice(0, 24_000);
+          } catch (error) {
+            exitCode = 2;
+            output = JSON.stringify({
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
 
           turnCalls.push({
             tool: "run_spotify_curate",
             cmd: rawArgs.join(" "),
-            exitCode: res.status,
+            exitCode,
             output,
           });
           messages.push({ role: "tool", tool_call_id: call.id, content: output });

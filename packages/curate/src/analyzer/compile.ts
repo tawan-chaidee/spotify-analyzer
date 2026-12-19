@@ -12,6 +12,17 @@ import { extractLyricArc } from "./lyrics.ts";
 import { computePlaylistMotifs } from "./motifs.ts";
 import { labelFromCopyright, normalizeSceneTag } from "./tags.ts";
 
+function sanitizeUntrustedText(text: string, maxLen = 240): string {
+  // Strip ASCII control characters and collapse whitespace to reduce prompt-injection surface.
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    out += code < 32 || code === 127 ? " " : text[i];
+  }
+  const cleaned = out.replaceAll(/\s+/g, " ").trim();
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
+}
+
 function deriveEra(year: number | null): string {
   if (!year) return "unknown";
   if (year < 1990) return "pre-1990s";
@@ -198,12 +209,20 @@ export function compilePlaylistAnalysis(
     if (intensity !== null) audio.intensity = intensity;
 
     const plainLyrics = getStringField(trackCache, ["lrclib"], "plainLyrics");
-    const lyricArc = extractLyricArc(plainLyrics, names[0]);
-    const motifs = motifsByTrack.get(item.trackId) || [];
-    const summary =
+    const rawLyricArc = extractLyricArc(plainLyrics, names[0]);
+    const lyricArc = rawLyricArc
+      ? {
+          opening: sanitizeUntrustedText(rawLyricArc.opening, 180),
+          chorus: rawLyricArc.chorus ? sanitizeUntrustedText(rawLyricArc.chorus, 180) : null,
+          closing: rawLyricArc.closing ? sanitizeUntrustedText(rawLyricArc.closing, 180) : null,
+        }
+      : null;
+    const motifs = (motifsByTrack.get(item.trackId) || []).map((m) => sanitizeUntrustedText(m, 40));
+    const rawSummary =
       patch?.summary ||
       getStringField(trackCache, ["lrclib", "itunes-track"], "summary") ||
       undefined;
+    const summary = rawSummary ? sanitizeUntrustedText(rawSummary, 240) : undefined;
 
     if (lyricArc) lyricsTracks += 1;
     if (summary) summarizedTracks += 1;
@@ -211,16 +230,16 @@ export function compilePlaylistAnalysis(
     return {
       position: item.position,
       trackId: item.trackId,
-      name: item.name,
-      artists: names,
+      name: sanitizeUntrustedText(item.name, 160),
+      artists: names.map((n) => sanitizeUntrustedText(n, 120)),
       year,
       album: albumMeta
         ? {
             id: albumMeta.id,
-            name: albumMeta.name,
+            name: sanitizeUntrustedText(albumMeta.name, 160),
             type: albumMeta.type,
             trackNumber: item.trackNumber || null,
-            ...(albumMeta.label ? { label: albumMeta.label } : {}),
+            ...(albumMeta.label ? { label: sanitizeUntrustedText(albumMeta.label, 120) } : {}),
           }
         : null,
       tags,
@@ -236,13 +255,13 @@ export function compilePlaylistAnalysis(
 
   const { conflicts, autoPatchedCount } = detectAndAutoPatchConflicts(analyzedItems);
 
-  const eras: Record<string, number> = {};
-  const tagCounts: Record<string, number> = {};
+  const eras = new Map<string, number>();
+  const tagCounts = new Map<string, number>();
   let taggedTracks = 0;
 
   for (const item of analyzedItems) {
     const era = deriveEra(item.year);
-    eras[era] = (eras[era] || 0) + 1;
+    eras.set(era, (eras.get(era) || 0) + 1);
 
     const uniqueTags = [
       ...new Set([
@@ -254,7 +273,7 @@ export function compilePlaylistAnalysis(
     ];
     if (uniqueTags.length > 0) taggedTracks += 1;
     for (const tag of uniqueTags) {
-      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+      tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
     }
   }
 
@@ -263,7 +282,10 @@ export function compilePlaylistAnalysis(
   return {
     schemaVersion: 1,
     kind: "playlist-analysis",
-    playlist: playlist.playlist,
+    playlist: {
+      ...playlist.playlist,
+      name: sanitizeUntrustedText(playlist.playlist.name, 160),
+    },
     manifest: {
       totalTracks: playlist.items.length,
       taggedTracks,
@@ -287,8 +309,8 @@ export function compilePlaylistAnalysis(
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 12)
         .map(([name, count]) => ({ name, count })),
-      eras,
-      tags: tagCounts,
+      eras: Object.fromEntries(eras),
+      tags: Object.fromEntries(tagCounts),
     },
     artists: Object.fromEntries(artistRegistry.entries()),
     albums: Object.fromEntries(albumRegistry.entries()),

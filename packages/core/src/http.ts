@@ -31,6 +31,20 @@ export interface SpotifyHttpClient {
   request<T>(endpoint: string, options?: SpotifyHttpRequestOptions): Promise<T>;
 }
 
+function parseRetryAfterSeconds(header: string | undefined): number {
+  if (!header) return 1;
+  const numeric = Number(header);
+  if (Number.isFinite(numeric)) {
+    return Math.min(Math.max(numeric, 1), 30);
+  }
+  const targetMs = Date.parse(header);
+  if (Number.isFinite(targetMs)) {
+    const deltaSec = Math.ceil((targetMs - Date.now()) / 1000);
+    return Math.min(Math.max(deltaSec, 1), 30);
+  }
+  return 1;
+}
+
 /**
  * Runtime-agnostic Spotify Web API HTTP transport shared by Browser and Node clients.
  * Handles host pinning, single 401 token-refresh retry, optional 429 retry-after backoff,
@@ -51,13 +65,20 @@ export function createSpotifyHttp(config: SpotifyHttpOptions): SpotifyHttpClient
         ? config.baseUrl()
         : config.baseUrl || DEFAULT_SPOTIFY_API_URL;
     const apiBase = rawBase.replace(/\/$/, "");
-    const expectedHost = new URL(apiBase).hostname;
+    const expectedUrl = new URL(apiBase);
+    const isLoopback =
+      expectedUrl.hostname === "127.0.0.1" ||
+      expectedUrl.hostname === "localhost" ||
+      expectedUrl.hostname === "[::1]";
+    if (!isLoopback && expectedUrl.protocol !== "https:") {
+      throw new Error("Refusing to send Spotify credentials over insecure HTTP.");
+    }
     const target = /^https?:\/\//.test(endpoint)
       ? new URL(endpoint)
       : new URL(`${apiBase}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`);
 
-    if (target.hostname !== expectedHost) {
-      throw new Error("Refusing to send Spotify credentials to another host.");
+    if (target.origin !== expectedUrl.origin) {
+      throw new Error("Refusing to send Spotify credentials to another origin.");
     }
 
     const token = await config.getAccessToken(refreshed);
@@ -82,7 +103,7 @@ export function createSpotifyHttp(config: SpotifyHttpOptions): SpotifyHttpClient
     if (response.status === 429) {
       const retryAfterHeader = response.headers.get("Retry-After") || undefined;
       if (attempt < maxRateLimitRetries) {
-        const retryAfterSec = Math.min(Math.max(Number(retryAfterHeader || 1), 1), 30);
+        const retryAfterSec = parseRetryAfterSeconds(retryAfterHeader);
         await new Promise((resolve) => setTimeout(resolve, retryAfterSec * 1000));
         return request<T>(endpoint, options, attempt + 1, refreshed);
       }
@@ -98,10 +119,10 @@ export function createSpotifyHttp(config: SpotifyHttpOptions): SpotifyHttpClient
       return null as T;
     }
 
-    const payload = (await response.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
     if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
       throw new SpotifyApiError(
         payload?.error?.message || `Spotify request failed (${response.status}).`,
         response.status,
@@ -110,7 +131,11 @@ export function createSpotifyHttp(config: SpotifyHttpOptions): SpotifyHttpClient
       );
     }
 
-    return payload as T;
+    const rawBody = await response.text();
+    if (!rawBody) {
+      return null as T;
+    }
+    return JSON.parse(rawBody) as T;
   }
 
   return {

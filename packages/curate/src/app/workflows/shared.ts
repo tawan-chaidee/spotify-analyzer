@@ -4,6 +4,36 @@ import type { MovementPlan } from "../../spotify/reorder.ts";
 import { loadPlaylistSnapshot } from "../../storage/snapshots.ts";
 import { CliError, EXIT_CODES } from "../errors.ts";
 
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+export function isReadOnlyTarget(target: string): boolean {
+  return target.startsWith("top:") || target === "liked" || target === "demo";
+}
+
+export function assertMutableLiveTarget(params: {
+  playlistId: string;
+  sourcePath?: string;
+  yes?: boolean;
+  action: string;
+}): void {
+  if (params.yes && params.sourcePath) {
+    throw new CliError({
+      code: "FIXTURE_MUTATION_FORBIDDEN",
+      message: "Refusing `--yes` when `--source` is provided. Mutate live playlists only.",
+      exitCode: EXIT_CODES.VALIDATION,
+    });
+  }
+  if (isReadOnlyTarget(params.playlistId) && (!params.sourcePath || params.yes)) {
+    throw new CliError({
+      code: "READONLY_TARGET",
+      message: `Cannot ${params.action} read-only Spotify target "${params.playlistId}".`,
+      exitCode: EXIT_CODES.VALIDATION,
+    });
+  }
+}
+
 export async function resolveTarget(
   target: string,
   sourcePath?: string,

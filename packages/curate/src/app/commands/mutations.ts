@@ -13,7 +13,14 @@ import {
   workflowReorder,
   workflowRestore,
 } from "../workflows/index.ts";
-import { commonOutputArgs, executeAction, parseCsvList, parseOptionalBoolean } from "./shared.ts";
+import {
+  commonOutputArgs,
+  executeAction,
+  parseCsvList,
+  parseEnumFlag,
+  parseIntFlag,
+  parseOptionalBoolean,
+} from "./shared.ts";
 
 export const createPlaylistCommand = defineCommand({
   meta: {
@@ -69,7 +76,7 @@ export const addTracksCommand = defineCommand({
       const res = await workflowAddTracks({
         playlistId,
         tracks: parseCsvList(args.tracks),
-        position: args.position !== undefined ? Number(args.position) : undefined,
+        position: parseIntFlag(args.position, "--position", { min: 0 }),
         sourcePath: args.source,
         yes: Boolean(args.yes),
       });
@@ -137,7 +144,7 @@ export const editPlaylistCommand = defineCommand({
         playlistId,
         name: args.name,
         description: args.description,
-        isPublic: parseOptionalBoolean(args.public),
+        isPublic: parseOptionalBoolean(args.public, "--public"),
         yes: Boolean(args.yes),
       });
       emitSuccess(args, res, () =>
@@ -162,7 +169,7 @@ export const reorderCommand = defineCommand({
   async run({ args }) {
     const playlistId = String(args.playlistId);
     await executeAction(args, playlistId, async () => {
-      const view = args.view === "final" ? "final" : "moves";
+      const view = parseEnumFlag(args.view, "--view", ["moves", "final"] as const, "moves");
       const res = await workflowReorder({
         playlistId,
         sourcePath: args.source,

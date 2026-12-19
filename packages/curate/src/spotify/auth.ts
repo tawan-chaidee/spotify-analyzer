@@ -1,4 +1,3 @@
-import { setDefaultResultOrder } from "node:dns";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
@@ -9,11 +8,13 @@ import {
   exchangeSpotifyAuthCode,
   refreshSpotifyAccessToken,
 } from "@spotify-suite/core";
+import { z } from "zod";
 import { sessionFilePath } from "../storage/paths.ts";
 import { spotifyAuthorizeUrl, spotifyTokenUrl } from "./urls.ts";
 
 const SCOPES = [
   "user-top-read",
+  "user-library-read",
   "playlist-read-private",
   "playlist-read-collaborative",
   "playlist-modify-private",
@@ -22,7 +23,14 @@ const SCOPES = [
 const DEFAULT_PORT = 43821;
 const TOKEN_TIMEOUT_MS = 15_000;
 
-setDefaultResultOrder("ipv4first");
+const StoredSessionSchema = z.object({
+  version: z.literal(1),
+  clientId: z.string().min(1),
+  accessToken: z.string().min(1),
+  refreshToken: z.string(),
+  expiresAt: z.number().finite(),
+  scope: z.string(),
+});
 
 export interface StoredSession {
   version: 1;
@@ -45,9 +53,15 @@ let inFlightRefresh: Promise<string> | null = null;
 
 export async function readSession(): Promise<StoredSession | null> {
   try {
-    return JSON.parse(await readFile(sessionFilePath(), "utf8")) as StoredSession;
+    const raw = JSON.parse(await readFile(sessionFilePath(), "utf8"));
+    const parsed = StoredSessionSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new Error("Saved Spotify session is malformed.");
+    }
+    return parsed.data;
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return null;
+    if (error instanceof Error && error.message.includes("malformed")) throw error;
     throw new Error("Unable to read the saved Spotify session.");
   }
 }
@@ -137,17 +151,20 @@ export async function login(params: {
       5 * 60 * 1000,
     );
 
+    let handled = false;
     const server = createServer(async (request, response) => {
       if (!request.url) return;
-      const url = new URL(request.url, `http://${request.headers.host || `127.0.0.1:${port}`}`);
-      if (url.pathname !== "/callback") {
-        response.writeHead(404).end("Not found");
-        return;
-      }
-
       try {
+        const url = new URL(request.url, `http://127.0.0.1:${port}`);
+        if (url.pathname !== "/callback") {
+          response.writeHead(404).end("Not found");
+          return;
+        }
         if (url.searchParams.get("state") !== state) {
-          throw new Error("Spotify authorization state did not match.");
+          response
+            .writeHead(400, { "content-type": "text/plain; charset=utf-8" })
+            .end("Spotify authorization state did not match.");
+          return;
         }
         const error = url.searchParams.get("error");
         if (error) {
@@ -155,8 +172,18 @@ export async function login(params: {
         }
         const code = url.searchParams.get("code");
         if (!code) {
-          throw new Error("Spotify did not return an authorization code.");
+          response
+            .writeHead(400, { "content-type": "text/plain; charset=utf-8" })
+            .end("Spotify did not return an authorization code.");
+          return;
         }
+        if (handled) {
+          response
+            .writeHead(409, { "content-type": "text/plain; charset=utf-8" })
+            .end("Authorization already processed.");
+          return;
+        }
+        handled = true;
         const session = await exchangeCode({
           clientId: normalizedClientId,
           code,
@@ -257,7 +284,9 @@ export function summarizeSession(session: StoredSession | null): SessionSummary 
     scopes: String(session.scope || "")
       .split(" ")
       .filter(Boolean),
-    expiresAt: new Date(session.expiresAt).toISOString(),
+    expiresAt: Number.isFinite(session.expiresAt)
+      ? new Date(session.expiresAt).toISOString()
+      : undefined,
     configPath: sessionFilePath(),
   };
 }

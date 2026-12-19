@@ -31,10 +31,6 @@ export function backupsDir(): string {
   return join(dataRootDir(), "backups");
 }
 
-export function snapshotsDir(): string {
-  return join(dataRootDir(), "snapshots");
-}
-
 export function patchesDir(): string {
   return join(dataRootDir(), "patches");
 }

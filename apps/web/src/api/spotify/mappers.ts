@@ -1,3 +1,4 @@
+import { spotifyWebUrl } from "@spotify-suite/core";
 import type {
   Artist,
   Track,
@@ -19,7 +20,7 @@ function spotifyUrl(
   type: "album" | "artist" | "track",
   id: string,
 ): string {
-  return value || (id ? `https://open.spotify.com/${type}/${id}` : "");
+  return value || (id ? spotifyWebUrl(type, id) : "");
 }
 
 export function mapSpotifyAlbum(album: SpotifyAlbumDto) {
@@ -79,7 +80,7 @@ export function mapSpotifyPlaylist(
     imageUrl: playlist.images?.[0]?.url || "",
     spotifyUrl: playlist.external_urls?.spotify
       ? playlist.external_urls.spotify
-      : `https://open.spotify.com/playlist/${playlist.id}`,
+      : spotifyWebUrl("playlist", playlist.id),
     isOwned: Boolean(currentUserId && ownerId === currentUserId),
     isPublic: playlist.public === true,
     isCollaborative: Boolean(playlist.collaborative),

@@ -184,7 +184,7 @@ export const ConflictSchema = z.object({
   position: z.number().int().nonnegative(),
   trackName: z.string(),
   artist: z.string(),
-  kind: z.enum(["tag-conflict", "missing-tags", "missing-lyrics", "compilation-year-skew"]),
+  kind: z.enum(["tag-conflict", "missing-tags", "missing-lyrics"]),
   detail: z.string(),
   autoPatched: z.boolean().default(false),
 });

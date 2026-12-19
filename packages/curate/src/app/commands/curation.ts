@@ -8,7 +8,13 @@ import {
   workflowEnrich,
   workflowPatch,
 } from "../workflows/index.ts";
-import { commonOutputArgs, executeAction, parseCsvList } from "./shared.ts";
+import {
+  commonOutputArgs,
+  executeAction,
+  parseCsvList,
+  parseEnumFlag,
+  parseIntFlag,
+} from "./shared.ts";
 
 export const enrichCommand = defineCommand({
   meta: {
@@ -39,8 +45,8 @@ export const enrichCommand = defineCommand({
         target,
         sourcePath: args.source,
         sourcesSpec: args.sources,
-        limit: args.limit ? Number(args.limit) : undefined,
-        budget: args.budget ? Number(args.budget) : undefined,
+        limit: parseIntFlag(args.limit, "--limit", { min: 1 }),
+        budget: parseIntFlag(args.budget, "--budget", { min: 0 }),
         refresh: Boolean(args.refresh),
         onProgress: (msg) => process.stderr.write(`${msg}\n`),
       });
@@ -60,10 +66,12 @@ export const cacheCommand = defineCommand({
       },
       async run({ args }) {
         await executeAction(args, undefined, async () => {
-          const scope = (args.scope || "all") as CacheScope | "all";
-          if (!["tracks", "albums", "artists", "all"].includes(scope)) {
-            throw new Error("`--scope` must be tracks, albums, artists, or all.");
-          }
+          const scope = parseEnumFlag(
+            args.scope,
+            "--scope",
+            ["tracks", "albums", "artists", "all"] as const,
+            "all",
+          ) as CacheScope | "all";
           const res = await workflowCacheClear({ scope });
           emitSuccess(
             args,
@@ -103,7 +111,12 @@ export const analyzeCommand = defineCommand({
         sourcePath: args.source,
         outputPath: args.output,
       });
-      const view = args.view || "full";
+      const view = parseEnumFlag(
+        args.view,
+        "--view",
+        ["full", "summary", "conflicts"] as const,
+        "full",
+      );
       const payload =
         view === "conflicts"
           ? {
@@ -142,8 +155,8 @@ export const patchCommand = defineCommand({
   async run({ args }) {
     await executeAction(args, undefined, async () => {
       const tags = args.tags ? parseCsvList(args.tags) : undefined;
-      const year = args.year ? Number(args.year) : undefined;
-      const source = args.by === "llm" ? "llm" : "user";
+      const year = parseIntFlag(args.year, "--year", { min: 1900, max: 2100 });
+      const source = parseEnumFlag(args.by, "--by", ["user", "llm"] as const, "user");
       const res = await workflowPatch({
         trackId: String(args.trackId),
         tags,

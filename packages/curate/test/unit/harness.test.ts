@@ -95,6 +95,47 @@ test("harness/collector + store: negative-caches not_found only and serializes c
     assert.equal(batch.runs[0].transientErrors, 1);
     assert.equal(await itemStore.get("net-fail"), null);
     assert.ok((await itemStore.get("missing-404"))?.sources.mock);
+
+    // Regression: concurrent host groups must not exceed shared budget
+    const hostA = defineCollector<{ id: string }, { ok?: boolean }, "items">({
+      id: "host-a",
+      hostKey: "host-a",
+      scope: "items",
+      provides: ["ok"],
+      rateLimitMs: 10,
+      keyOf: (e) => e.id,
+      async fetch() {
+        return ok({ ok: true });
+      },
+    });
+    const hostB = defineCollector<{ id: string }, { ok?: boolean }, "items">({
+      id: "host-b",
+      hostKey: "host-b",
+      scope: "items",
+      provides: ["ok"],
+      rateLimitMs: 10,
+      keyOf: (e) => e.id,
+      async fetch() {
+        return ok({ ok: true });
+      },
+    });
+    const budgeted = await runCollectorsParallelByHost({
+      tasks: [
+        {
+          collector: hostA as never,
+          entities: [{ id: "b1" }, { id: "b2" }, { id: "b3" }],
+          store: itemStore,
+        },
+        {
+          collector: hostB as never,
+          entities: [{ id: "b1" }, { id: "b2" }, { id: "b3" }],
+          store: itemStore,
+        },
+      ],
+      budget: 2,
+      refresh: true,
+    });
+    assert.equal(budgeted.totalRequests, 2);
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }

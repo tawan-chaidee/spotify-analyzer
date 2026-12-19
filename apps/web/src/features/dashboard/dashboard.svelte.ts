@@ -48,6 +48,8 @@ export class DashboardController {
   playlistTracksLoading = $state(false);
   playlistsError = $state("");
   playlistTracksError = $state("");
+  private playlistsRequestId = 0;
+  private playlistTracksRequestId = 0;
   playlistsNeedPermission = $state(false);
   playlistQuery = $state("");
   playlistFilter = $state<PlaylistFilter>("all");
@@ -87,11 +89,14 @@ export class DashboardController {
   async loadPlaylists(): Promise<void> {
     if (!this.client || this.playlistsLoading) return;
 
+    const requestId = ++this.playlistsRequestId;
     this.playlistsLoading = true;
     this.playlistsError = "";
     this.playlistsNeedPermission = false;
     try {
-      this.playlists = await this.client.getPlaylists();
+      const playlists = await this.client.getPlaylists();
+      if (requestId !== this.playlistsRequestId) return;
+      this.playlists = playlists;
       this.playlistsLoaded = true;
       this.playlistsNeedPermission = false;
       this.playlistTracksError = "";
@@ -106,9 +111,13 @@ export class DashboardController {
         void this.loadPlaylistTracks(firstId);
       }
     } catch (error) {
-      this.handlePlaylistError(error, CONTENT.playlists.error);
+      if (requestId === this.playlistsRequestId) {
+        this.handlePlaylistError(error, CONTENT.playlists.error);
+      }
     } finally {
-      this.playlistsLoading = false;
+      if (requestId === this.playlistsRequestId) {
+        this.playlistsLoading = false;
+      }
     }
   }
 
@@ -128,12 +137,14 @@ export class DashboardController {
   }
 
   async loadPlaylistTracks(playlistId: string): Promise<void> {
-    if (!this.client || this.playlistTracksLoading) return;
+    if (!this.client) return;
 
+    const requestId = ++this.playlistTracksRequestId;
     this.playlistTracksLoading = true;
     this.playlistTracksError = "";
     try {
       const tracks = await this.client.getPlaylistTracks(playlistId);
+      if (requestId !== this.playlistTracksRequestId) return;
       this.playlistTracks = {
         ...this.playlistTracks,
         [playlistId]: tracks,
@@ -141,7 +152,10 @@ export class DashboardController {
       this.playlistsNeedPermission = false;
       this.playlistTracksError = "";
     } catch (error) {
-      if (this.selectedPlaylistId === playlistId) {
+      if (
+        requestId === this.playlistTracksRequestId &&
+        this.selectedPlaylistId === playlistId
+      ) {
         this.handlePlaylistError(
           error,
           CONTENT.playlists.tracksError,
@@ -149,7 +163,9 @@ export class DashboardController {
         );
       }
     } finally {
-      this.playlistTracksLoading = false;
+      if (requestId === this.playlistTracksRequestId) {
+        this.playlistTracksLoading = false;
+      }
     }
   }
 
@@ -181,6 +197,8 @@ export class DashboardController {
   }
 
   reset(): void {
+    this.playlistsRequestId += 1;
+    this.playlistTracksRequestId += 1;
     this.data = EMPTY_DATA;
     this.loading = false;
     this.error = null;

@@ -18,12 +18,6 @@ export type CompactArtist = [
   imageUrl: string,
 ];
 
-export interface SharedSnapshot {
-  version: 1;
-  created_at: string;
-  data: ListeningData;
-}
-
 export interface CompactSnapshot {
   version: 1;
   created_at: string;

@@ -7,7 +7,7 @@ import {
   workflowInspect,
   workflowPlaylists,
 } from "../workflows/index.ts";
-import { commonOutputArgs, executeAction } from "./shared.ts";
+import { commonOutputArgs, executeAction, parseIntFlag } from "./shared.ts";
 
 export const authCommand = defineCommand({
   meta: { name: "auth", description: "Manage Spotify PKCE authentication" },
@@ -39,7 +39,7 @@ export const authCommand = defineCommand({
       async run({ args }) {
         await executeAction(args, undefined, async () => {
           const clientId = String(args["client-id"] || process.env.SPOTIFY_CLIENT_ID || "");
-          const port = args.port ? Number(args.port) : undefined;
+          const port = parseIntFlag(args.port, "--port", { min: 1, max: 65535 });
           const summary = await workflowAuthLogin({
             clientId,
             port,
@@ -70,7 +70,7 @@ export const playlistsCommand = defineCommand({
   async run({ args }) {
     await executeAction(args, undefined, async () => {
       const res = await workflowPlaylists({
-        limit: args.limit ? Number(args.limit) : undefined,
+        limit: parseIntFlag(args.limit, "--limit", { min: 1, max: 200 }),
       });
       emitSuccess(args, res, () => formatPlaylistsHuman(res.playlists));
     });
@@ -100,7 +100,7 @@ export const inspectCommand = defineCommand({
         target,
         sourcePath: args.source,
         outputPath: args.output,
-        limit: args.limit ? Number(args.limit) : undefined,
+        limit: parseIntFlag(args.limit, "--limit", { min: 1 }),
       });
       emitSuccess(args, res, () => formatInspectHuman(res.playlist, res.savedTo));
     });

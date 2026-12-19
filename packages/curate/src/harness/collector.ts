@@ -90,12 +90,11 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
           continue;
         }
 
+        remaining -= 1;
+        totalRequests += 1;
         if (requests > 0 && collector.rateLimitMs > 0) {
           await sleep(collector.rateLimitMs);
         }
-
-        remaining -= 1;
-        totalRequests += 1;
         requests += 1;
 
         let outcome: Result<CollectorPayload<unknown>, FetchError>;

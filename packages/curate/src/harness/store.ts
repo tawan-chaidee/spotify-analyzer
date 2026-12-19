@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -36,7 +36,17 @@ export interface EvidenceRepository<TScope extends string, TPatch extends { upda
 }
 
 function safeId(id: string): string {
-  return id.replaceAll(/[^a-zA-Z0-9_-]/g, "_");
+  const cleaned = id.replaceAll(/[^a-zA-Z0-9_-]/g, "_");
+  if (!cleaned) {
+    throw new Error("Cache entry id must not be empty.");
+  }
+  return cleaned;
+}
+
+async function writeAtomicJson(target: string, data: unknown): Promise<void> {
+  const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  await rename(temporary, target);
 }
 
 export function createJsonEvidenceRepository<
@@ -90,7 +100,7 @@ export function createJsonEvidenceRepository<
             id,
             sources: { ...existing.sources, [record.source]: record },
           };
-          await writeFile(filePath(id), `${JSON.stringify(updated, null, 2)}\n`, { mode: 0o600 });
+          await writeAtomicJson(filePath(id), updated);
           return updated;
         });
       saveLocks.set(id, next);
@@ -150,7 +160,12 @@ export function createJsonEvidenceRepository<
         const result: Record<string, TPatch> = {};
         for (const file of files) {
           if (!file.endsWith(".json")) continue;
-          const raw = JSON.parse(await readFile(join(dir, file), "utf8"));
+          let raw: unknown;
+          try {
+            raw = JSON.parse(await readFile(join(dir, file), "utf8"));
+          } catch {
+            throw new Error(`Unable to parse patch file ${file}.`);
+          }
           const parsed = config.parsePatch(raw);
           if (parsed) {
             result[config.getPatchKey(parsed)] = parsed;
@@ -165,9 +180,7 @@ export function createJsonEvidenceRepository<
     async save(id: string, patch: TPatch): Promise<TPatch> {
       const dir = config.patchesDir();
       await mkdir(dir, { recursive: true, mode: 0o700 });
-      await writeFile(join(dir, `${safeId(id)}.json`), `${JSON.stringify(patch, null, 2)}\n`, {
-        mode: 0o600,
-      });
+      await writeAtomicJson(join(dir, `${safeId(id)}.json`), patch);
       return patch;
     },
   };

@@ -52,6 +52,22 @@ test("createSpotifyHttp retries once on 401, surfaces 429 SpotifyApiError, and b
     /Refusing to send Spotify credentials/,
   );
 
+  await assert.rejects(
+    () => http.request("http://api.spotify.com/v1/me"),
+    /Refusing to send Spotify credentials/,
+  );
+
+  await assert.rejects(
+    () => http.request("https://api.spotify.com:8443/v1/me"),
+    /Refusing to send Spotify credentials/,
+  );
+
+  const badJsonClient = createSpotifyHttp({
+    getAccessToken: async () => "tok",
+    fetchImpl: (async () => new Response("<html>bad gateway</html>", { status: 200 })) as typeof fetch,
+  });
+  await assert.rejects(() => badJsonClient.request("/me"), SyntaxError);
+
   const rateLimited = createSpotifyHttp({
     getAccessToken: async () => "tok",
     maxRateLimitRetries: 0,

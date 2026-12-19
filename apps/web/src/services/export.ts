@@ -14,9 +14,12 @@ export interface ExportFile {
   type: string;
 }
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
 export function csvCell(value: unknown): string {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const raw = String(value ?? "");
+  const text = FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export function csv(rows: unknown[][]): string {
@@ -211,7 +214,7 @@ export function downloadExport(file: ExportFile): void {
   anchor.href = url;
   anchor.download = file.filename;
   anchor.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
 export async function downloadAndCopyExport(

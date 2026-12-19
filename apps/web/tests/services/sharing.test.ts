@@ -37,4 +37,32 @@ describe("sharing", () => {
       decodeShareHash(`${shareHashPrefix()}gz.invalid`),
     ).rejects.toThrow();
   });
+
+  it("validates snapshot shapes and strips unsafe Spotify IDs", () => {
+    expect(() =>
+      expandListeningData({
+        version: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        data: { tracks: { medium_term: [["bad"]] }, artists: {} },
+      }),
+    ).toThrow(/malformed track entry/);
+
+    const expanded = expandListeningData({
+      version: 1,
+      created_at: "2026-01-01T00:00:00Z",
+      data: {
+        tracks: {
+          medium_term: [
+            ["../user/attacker", "Evil", ["A"], "../alb", "Alb", "2026", "", 1000, 0],
+          ],
+        },
+        artists: {
+          medium_term: [["../artist/bad", "EvilArtist", ""]],
+        },
+      },
+    });
+    expect(expanded.tracks.medium_term[0].spotifyUrl).toBe("");
+    expect(expanded.tracks.medium_term[0].album.spotifyUrl).toBe("");
+    expect(expanded.artists.medium_term[0].spotifyUrl).toBe("");
+  });
 });

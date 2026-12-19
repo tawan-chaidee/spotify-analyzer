@@ -167,7 +167,8 @@ export const wikipediaArtistCollector = defineCollector<ArtistEntity, ArtistSign
   rateLimitMs: 150,
   keyOf: (artist) => artist.id,
   fetch(artist) {
-    const fallbackLang = process.env.SPOTIFY_CURATE_FALLBACK_LANG ?? "th";
+    const rawFallback = (process.env.SPOTIFY_CURATE_FALLBACK_LANG ?? "th").trim();
+    const fallbackLang = /^[a-z]{2,3}(-[a-z0-9]+)?$/i.test(rawFallback) ? rawFallback : "";
     const strategies = [() => queryLang(artist.name, "en")];
     if (fallbackLang && fallbackLang !== "en") {
       strategies.push(() => queryLang(artist.name, fallbackLang));

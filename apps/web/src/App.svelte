@@ -38,7 +38,8 @@
   });
   const loadDashboardRuntime = createDashboardRuntimeLoader({
     dataSource: DATA_SOURCE,
-    getAccessToken: session.auth.getAccessToken,
+    getAccessToken: (forceRefresh?: boolean) =>
+      session.auth.getAccessToken(forceRefresh),
   });
 
   let page = $state<AppPage>(initialPage());
@@ -95,9 +96,13 @@
     };
     let idleHandle: number | undefined;
     const timer = window.setTimeout(() => {
-      idleHandle = window.requestIdleCallback(prefetch, {
-        timeout: 1_500,
-      });
+      if (typeof window.requestIdleCallback === "function") {
+        idleHandle = window.requestIdleCallback(prefetch, {
+          timeout: 1_500,
+        });
+      } else {
+        prefetch();
+      }
     }, 1_200);
 
     document.addEventListener("pointerdown", prefetch, {
@@ -111,7 +116,10 @@
 
     return () => {
       window.clearTimeout(timer);
-      if (idleHandle !== undefined) {
+      if (
+        idleHandle !== undefined &&
+        typeof window.cancelIdleCallback === "function"
+      ) {
         window.cancelIdleCallback(idleHandle);
       }
       document.removeEventListener("pointerdown", prefetch, true);

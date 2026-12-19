@@ -84,6 +84,9 @@ export async function decodeShareHash(hash: string): Promise<unknown> {
   if (!hash.startsWith(SHARE_HASH_PREFIX)) {
     throw new Error("This share link uses an unsupported format.");
   }
+  if (hash.length > MAX_SHARE_HASH_LENGTH + SHARE_HASH_PREFIX.length + SHARE_FORMAT_PREFIX.length + 32) {
+    throw new Error("This share link is invalid or too large.");
+  }
 
   const token = hash.slice(SHARE_HASH_PREFIX.length);
   if (!token.startsWith(SHARE_FORMAT_PREFIX)) {

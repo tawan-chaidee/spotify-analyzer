@@ -20,14 +20,13 @@ const CALLBACK_CLIENT_ID_KEY =
   "spotify-top-explorer-callback-client-id";
 const LOCAL_CALLBACK_PATH = "/callback";
 const EXPIRY_BUFFER_MS = 60_000;
+const MAX_PERSISTENT_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const SPOTIFY_SCOPES = [
   "user-top-read",
   "playlist-read-private",
   "playlist-read-collaborative",
   "user-read-private",
 ].join(" ");
-
-let refreshPromise: Promise<StoredSpotifyAuthWithPersistence> | null = null;
 
 interface AuthDependencies {
   clientId: string;
@@ -94,6 +93,7 @@ export function redirectUri(): string {
 
 export function readAuth(
   clientId: string,
+  now?: () => number,
 ): StoredSpotifyAuthWithPersistence | null {
   for (const [storage, persistent] of [
     [localStorage, true],
@@ -108,7 +108,11 @@ export function readAuth(
         parsed.version === 2 &&
         parsed.clientId === clientId &&
         typeof parsed.accessToken === "string" &&
-        typeof parsed.accessTokenExpiresAt === "number"
+        typeof parsed.accessTokenExpiresAt === "number" &&
+        (!persistent ||
+          !now ||
+          typeof parsed.refreshTokenIssuedAt !== "number" ||
+          now() - parsed.refreshTokenIssuedAt <= MAX_PERSISTENT_SESSION_MS)
       ) {
         return { ...parsed, persistent };
       }
@@ -148,7 +152,6 @@ export function clearAuth(): void {
   sessionStorage.removeItem(STATE_KEY);
   sessionStorage.removeItem(PERSIST_KEY);
   sessionStorage.removeItem(CALLBACK_CLIENT_ID_KEY);
-  refreshPromise = null;
 }
 
 export function createAuthService({
@@ -157,6 +160,14 @@ export function createAuthService({
   navigate = (url) => window.location.assign(url),
   now = Date.now,
 }: AuthDependencies): AuthService {
+  let refreshPromise: Promise<StoredSpotifyAuthWithPersistence> | null = null;
+  let authGeneration = 0;
+
+  function clearServiceAuth(): void {
+    authGeneration += 1;
+    refreshPromise = null;
+    clearAuth();
+  }
   async function tokenRequest(
     body: Record<string, string>,
   ): Promise<Record<string, unknown>> {
@@ -188,6 +199,9 @@ export function createAuthService({
     previous?: StoredSpotifyAuthWithPersistence,
   ): StoredSpotifyAuthWithPersistence {
     const accessToken = String(token.access_token || "");
+    if (!accessToken) {
+      throw new Error("Spotify token response did not include an access token.");
+    }
     const grantedRefreshToken = String(token.refresh_token || "");
     const refreshToken = grantedRefreshToken || previous?.refreshToken || "";
     const issuedAt =
@@ -213,21 +227,27 @@ export function createAuthService({
       throw new Error("Spotify authorization has expired.");
     }
 
+    const generation = authGeneration;
     try {
       const response = await tokenRequest({
         client_id: clientId,
         grant_type: "refresh_token",
         refresh_token: current.refreshToken,
       });
+      if (generation !== authGeneration) {
+        throw new Error("Spotify authorization was cleared.");
+      }
       return tokenFromResponse(response, current);
     } catch (error) {
-      clearAuth();
+      if (generation === authGeneration) {
+        clearServiceAuth();
+      }
       throw error;
     }
   }
 
   async function getAccessToken(forceRefresh = false): Promise<string> {
-    const current = readAuth(clientId);
+    const current = readAuth(clientId, now);
     if (!current) {
       throw new Error("Spotify authorization has expired.");
     }
@@ -246,8 +266,8 @@ export function createAuthService({
   }
 
   return {
-    readAuth: () => readAuth(clientId),
-    clearAuth,
+    readAuth: () => readAuth(clientId, now),
+    clearAuth: clearServiceAuth,
     getAccessToken,
 
     async beginLogin(remember: boolean): Promise<LoginStart> {
@@ -295,11 +315,13 @@ export function createAuthService({
 
       const error = params.get("error");
       if (error) {
-        clearAuth();
+        clearServiceAuth();
         throw new Error(`Spotify authorization failed: ${error}`);
       }
-      if (params.get("state") !== sessionStorage.getItem(STATE_KEY)) {
-        clearAuth();
+      const expectedState = sessionStorage.getItem(STATE_KEY);
+      const actualState = params.get("state");
+      if (!expectedState || !actualState || actualState !== expectedState) {
+        clearServiceAuth();
         throw new Error("Spotify authorization state did not match.");
       }
 
@@ -309,7 +331,7 @@ export function createAuthService({
         CALLBACK_CLIENT_ID_KEY,
       );
       if (!verifier || !code || callbackClientId !== clientId) {
-        clearAuth();
+        clearServiceAuth();
         throw new Error("Spotify did not return a valid authorization code.");
       }
 
@@ -337,7 +359,7 @@ export function createMockAuthService({
   now = Date.now,
 }: Pick<AuthDependencies, "clientId" | "now">): AuthService {
   return {
-    readAuth: () => readAuth(clientId),
+    readAuth: () => readAuth(clientId, now),
     clearAuth,
 
     async getAccessToken(): Promise<string> {

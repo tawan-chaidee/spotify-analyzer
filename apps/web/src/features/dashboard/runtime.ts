@@ -12,7 +12,7 @@ export type DashboardRuntime = {
 
 type DashboardRuntimeOptions = {
   dataSource: "live" | "mock";
-  getAccessToken: () => Promise<string>;
+  getAccessToken: (forceRefresh?: boolean) => Promise<string>;
 };
 
 export function createDashboardRuntimeLoader({

@@ -1,6 +1,7 @@
 import {
   addPlaylistTracks,
   createPrivatePlaylist,
+  getPlaylistDetails,
   inspectLivePlaylist,
   removePlaylistTracks,
   updatePlaylistDetails,
@@ -12,7 +13,13 @@ import {
   writePlaylistBackup,
 } from "../../storage/snapshots.ts";
 import { CliError, EXIT_CODES } from "../errors.ts";
-import { applyMovesWithRecovery, normalizeTrackUri, resolveTarget } from "./shared.ts";
+import {
+  applyMovesWithRecovery,
+  assertMutableLiveTarget,
+  normalizeTrackUri,
+  resolveTarget,
+  shellQuote,
+} from "./shared.ts";
 
 export async function workflowCreatePlaylist(params: {
   name: string;
@@ -42,7 +49,7 @@ export async function workflowCreatePlaylist(params: {
       name: params.name,
       totalTracks: uris.length,
       nextActions: [
-        `spotify-curate create-playlist --name "${params.name}" --source ${params.sourcePath} --order ${params.orderPath} --yes`,
+        `spotify-curate create-playlist --name ${shellQuote(params.name)} --source ${shellQuote(params.sourcePath)} --order ${shellQuote(params.orderPath)} --yes`,
       ],
     };
   }
@@ -73,6 +80,7 @@ export async function workflowReorder(params: {
       finalPosition: index,
       originalPosition: pos,
       trackId: item?.trackId || "",
+      trackKey: item?.trackId || item?.uri || item?.name || "",
       name: item?.name || "Unavailable item",
       artists: item?.artists || [],
     };
@@ -88,40 +96,33 @@ export async function workflowReorder(params: {
       view: params.view || "moves",
       nextActions: params.sourcePath
         ? []
-        : [`spotify-curate reorder ${playlist.playlist.id} --order ${params.orderPath} --yes`],
+        : [
+            `spotify-curate reorder ${shellQuote(playlist.playlist.id)} --order ${shellQuote(params.orderPath)} --yes`,
+          ],
     };
   }
 
-  if (params.sourcePath) {
-    throw new CliError({
-      code: "FIXTURE_MUTATION_FORBIDDEN",
-      message: "Refusing `--yes` when `--source` is provided. Mutate live playlists only.",
-      exitCode: EXIT_CODES.VALIDATION,
-    });
-  }
-
-  if (playlist.playlist.id.startsWith("top:") || playlist.playlist.id === "liked") {
-    throw new CliError({
-      code: "READONLY_TARGET",
-      message: `Cannot reorder read-only Spotify target "${playlist.playlist.id}". Use create-playlist instead.`,
-      exitCode: EXIT_CODES.VALIDATION,
-    });
-  }
+  assertMutableLiveTarget({
+    playlistId: playlist.playlist.id,
+    sourcePath: params.sourcePath,
+    yes: params.yes,
+    action: "reorder",
+  });
 
   const backupPath = await writePlaylistBackup(playlist);
   const { snapshotId, appliedMoves } = await applyMovesWithRecovery({
     label: "Reorder",
     movement,
     backupPath,
-    fixCommand: `spotify-curate restore ${movement.playlistId} --backup ${backupPath} --yes`,
+    fixCommand: `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(backupPath)} --yes`,
   });
 
   const verifiedLive = await inspectLivePlaylist(movement.playlistId);
-  const expectedTrackIds = finalItems.map((i) => i.trackId);
-  const actualTrackIds = verifiedLive.items.map((i) => i.trackId);
+  const expectedKeys = finalItems.map((i) => i.trackKey);
+  const actualKeys = verifiedLive.items.map((i) => i.trackId || i.uri || i.name);
   const verified =
-    expectedTrackIds.length === actualTrackIds.length &&
-    expectedTrackIds.every((id, idx) => id === actualTrackIds[idx]);
+    expectedKeys.length === actualKeys.length &&
+    expectedKeys.every((key, idx) => key === actualKeys[idx]);
 
   return {
     dryRun: false as const,
@@ -133,7 +134,9 @@ export async function workflowReorder(params: {
     backupPath,
     nextActions: verified
       ? []
-      : [`spotify-curate restore ${movement.playlistId} --backup ${backupPath}`],
+      : [
+          `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(backupPath)}`,
+        ],
   };
 }
 
@@ -157,25 +160,24 @@ export async function workflowRestore(params: {
       nextActions: params.sourcePath
         ? []
         : [
-            `spotify-curate restore ${livePlaylist.playlist.id} --backup ${params.backupPath} --yes`,
+            `spotify-curate restore ${shellQuote(livePlaylist.playlist.id)} --backup ${shellQuote(params.backupPath)} --yes`,
           ],
     };
   }
 
-  if (params.sourcePath) {
-    throw new CliError({
-      code: "FIXTURE_MUTATION_FORBIDDEN",
-      message: "Refusing `--yes` when `--source` is provided.",
-      exitCode: EXIT_CODES.VALIDATION,
-    });
-  }
+  assertMutableLiveTarget({
+    playlistId: livePlaylist.playlist.id,
+    sourcePath: params.sourcePath,
+    yes: params.yes,
+    action: "restore",
+  });
 
   const preRestoreBackup = await writePlaylistBackup(livePlaylist);
   const { snapshotId, appliedMoves } = await applyMovesWithRecovery({
     label: "Restore",
     movement,
     backupPath: preRestoreBackup,
-    fixCommand: `spotify-curate restore ${movement.playlistId} --backup ${params.backupPath} --yes`,
+    fixCommand: `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(params.backupPath)} --yes`,
   });
 
   return {
@@ -196,6 +198,12 @@ export async function workflowAddTracks(params: {
   sourcePath?: string;
   yes?: boolean;
 }) {
+  assertMutableLiveTarget({
+    playlistId: params.playlistId,
+    sourcePath: params.sourcePath,
+    yes: params.yes,
+    action: "add tracks to",
+  });
   const uris = params.tracks.map(normalizeTrackUri).filter(Boolean);
   if (uris.length === 0) {
     throw new CliError({
@@ -218,28 +226,42 @@ export async function workflowAddTracks(params: {
       urisToAdd: uris,
       position: params.position ?? null,
       nextActions: [
-        `spotify-curate add-tracks ${playlist.playlist.id} --tracks "${uris.join(",")}"${posFlag} --yes`,
+        `spotify-curate add-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(uris.join(","))} ${posFlag} --yes`.replace(
+          "  --yes",
+          " --yes",
+        ),
       ],
     };
   }
 
-  const livePlaylist = await inspectLivePlaylist(params.playlistId);
-  const backupPath = await writePlaylistBackup(livePlaylist);
-  const snapshotId = await addPlaylistTracks({
-    playlistId: livePlaylist.playlist.id,
-    uris,
-    position: params.position,
-  });
+  const backupPath = await writePlaylistBackup(playlist);
+  let snapshotId: string;
+  try {
+    snapshotId = await addPlaylistTracks({
+      playlistId: playlist.playlist.id,
+      uris,
+      position: params.position,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new CliError({
+      code: "PARTIAL_MUTATION",
+      message: `Add tracks failed: ${reason}`,
+      exitCode: EXIT_CODES.UPSTREAM,
+      fixCommand: `spotify-curate restore ${shellQuote(playlist.playlist.id)} --backup ${shellQuote(backupPath)} --yes`,
+      details: { backupPath },
+    });
+  }
 
   return {
     dryRun: false as const,
-    playlistId: livePlaylist.playlist.id,
-    playlistName: livePlaylist.playlist.name,
+    playlistId: playlist.playlist.id,
+    playlistName: playlist.playlist.name,
     addedCount: uris.length,
     urisAdded: uris,
     snapshotId,
     backupPath,
-    undoCommand: `spotify-curate remove-tracks ${livePlaylist.playlist.id} --tracks "${uris.join(",")}" --yes`,
+    undoCommand: `spotify-curate remove-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(uris.join(","))} --yes`,
     nextActions: [],
   };
 }
@@ -250,6 +272,12 @@ export async function workflowRemoveTracks(params: {
   sourcePath?: string;
   yes?: boolean;
 }) {
+  assertMutableLiveTarget({
+    playlistId: params.playlistId,
+    sourcePath: params.sourcePath,
+    yes: params.yes,
+    action: "remove tracks from",
+  });
   const requestedUris = [...new Set(params.tracks.map(normalizeTrackUri).filter(Boolean))];
   if (requestedUris.length === 0) {
     throw new CliError({
@@ -259,10 +287,9 @@ export async function workflowRemoveTracks(params: {
     });
   }
 
-  const playlist =
-    params.sourcePath && !params.yes
-      ? await loadPlaylistSnapshot(params.sourcePath)
-      : await inspectLivePlaylist(params.playlistId);
+  const playlist = params.sourcePath
+    ? await loadPlaylistSnapshot(params.sourcePath)
+    : await inspectLivePlaylist(params.playlistId);
 
   const requestedSet = new Set(requestedUris);
   const matched = playlist.items
@@ -296,17 +323,29 @@ export async function workflowRemoveTracks(params: {
       tracksToRemove: matched,
       removeCount: matched.length,
       nextActions: [
-        `spotify-curate remove-tracks ${playlist.playlist.id} --tracks "${urisToRemove.join(",")}" --yes`,
+        `spotify-curate remove-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(urisToRemove.join(","))} --yes`,
       ],
     };
   }
 
   const backupPath = await writePlaylistBackup(playlist);
-  const snapshotId = await removePlaylistTracks({
-    playlistId: playlist.playlist.id,
-    uris: urisToRemove,
-    snapshotId: playlist.playlist.snapshotId,
-  });
+  let snapshotId: string;
+  try {
+    snapshotId = await removePlaylistTracks({
+      playlistId: playlist.playlist.id,
+      uris: urisToRemove,
+      snapshotId: playlist.playlist.snapshotId,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new CliError({
+      code: "PARTIAL_MUTATION",
+      message: `Remove tracks failed: ${reason}`,
+      exitCode: EXIT_CODES.UPSTREAM,
+      fixCommand: `spotify-curate restore ${shellQuote(playlist.playlist.id)} --backup ${shellQuote(backupPath)} --yes`,
+      details: { backupPath },
+    });
+  }
 
   return {
     dryRun: false as const,
@@ -316,7 +355,7 @@ export async function workflowRemoveTracks(params: {
     removedCount: matched.length,
     snapshotId,
     backupPath,
-    undoCommand: `spotify-curate add-tracks ${playlist.playlist.id} --tracks "${urisToRemove.join(",")}" --yes`,
+    undoCommand: `spotify-curate add-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(urisToRemove.join(","))} --yes`,
     nextActions: [],
   };
 }
@@ -328,6 +367,11 @@ export async function workflowEditPlaylist(params: {
   isPublic?: boolean;
   yes?: boolean;
 }) {
+  assertMutableLiveTarget({
+    playlistId: params.playlistId,
+    yes: params.yes,
+    action: "edit",
+  });
   if (
     params.name === undefined &&
     params.description === undefined &&
@@ -340,43 +384,54 @@ export async function workflowEditPlaylist(params: {
     });
   }
 
-  const livePlaylist = await inspectLivePlaylist(params.playlistId);
+  const details = await getPlaylistDetails(params.playlistId);
   const changes = {
-    ...(params.name !== undefined
-      ? { name: { from: livePlaylist.playlist.name, to: params.name } }
+    ...(params.name !== undefined ? { name: { from: details.name, to: params.name } } : {}),
+    ...(params.description !== undefined
+      ? { description: { from: details.description, to: params.description } }
       : {}),
-    ...(params.description !== undefined ? { description: { to: params.description } } : {}),
-    ...(params.isPublic !== undefined ? { isPublic: { to: params.isPublic } } : {}),
+    ...(params.isPublic !== undefined
+      ? { isPublic: { from: details.isPublic, to: params.isPublic } }
+      : {}),
   };
 
   if (!params.yes) {
     const flags = [
-      params.name !== undefined ? `--name ${JSON.stringify(params.name)}` : "",
-      params.description !== undefined ? `--description ${JSON.stringify(params.description)}` : "",
+      params.name !== undefined ? `--name ${shellQuote(params.name)}` : "",
+      params.description !== undefined ? `--description ${shellQuote(params.description)}` : "",
       params.isPublic !== undefined ? `--public ${String(params.isPublic)}` : "",
     ]
       .filter(Boolean)
       .join(" ");
     return {
       dryRun: true as const,
-      playlistId: livePlaylist.playlist.id,
-      playlistName: livePlaylist.playlist.name,
+      playlistId: details.id,
+      playlistName: details.name,
       changes,
-      nextActions: [`spotify-curate edit-playlist ${livePlaylist.playlist.id} ${flags} --yes`],
+      nextActions: [`spotify-curate edit-playlist ${shellQuote(details.id)} ${flags} --yes`],
     };
   }
 
   await updatePlaylistDetails({
-    playlistId: livePlaylist.playlist.id,
+    playlistId: details.id,
     name: params.name,
     description: params.description,
     isPublic: params.isPublic,
   });
 
+  const undoFlags = [
+    params.name !== undefined ? `--name ${shellQuote(details.name)}` : "",
+    params.description !== undefined ? `--description ${shellQuote(details.description)}` : "",
+    params.isPublic !== undefined ? `--public ${String(details.isPublic)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return {
     dryRun: false as const,
-    playlistId: livePlaylist.playlist.id,
+    playlistId: details.id,
     changes,
+    undoCommand: `spotify-curate edit-playlist ${shellQuote(details.id)} ${undoFlags} --yes`,
     nextActions: [],
   };
 }

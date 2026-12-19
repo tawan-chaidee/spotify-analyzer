@@ -1,4 +1,3 @@
-import { setDefaultResultOrder } from "node:dns";
 import { createSpotifyHttp, SpotifyApiError } from "@spotify-suite/core";
 import { type PlaylistDocument, PlaylistDocumentSchema, type PlaylistItem } from "../schemas.ts";
 import { getAccessToken } from "./auth.ts";
@@ -6,8 +5,6 @@ import { spotifyApiBase, spotifyWebUrl } from "./urls.ts";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_RATE_LIMIT_RETRIES = 3;
-
-setDefaultResultOrder("ipv4first");
 
 export { SpotifyApiError };
 
@@ -282,18 +279,26 @@ export async function createPrivatePlaylist(params: {
     throw new Error("Spotify did not return a created playlist ID.");
   }
 
+  const playlistUrl = created.external_urls?.spotify || spotifyWebUrl("playlist", created.id);
   for (let offset = 0; offset < params.uris.length; offset += 100) {
     const batch = params.uris.slice(offset, offset + 100);
-    await request(`/playlists/${encodeURIComponent(created.id)}/items`, {
-      method: "POST",
-      body: { uris: batch },
-    });
+    try {
+      await request(`/playlists/${encodeURIComponent(created.id)}/items`, {
+        method: "POST",
+        body: { uris: batch },
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Created playlist ${created.id} (${playlistUrl}), but failed adding tracks after ${offset}/${params.uris.length}: ${reason}`,
+      );
+    }
   }
 
   return {
     id: created.id,
     name: created.name || params.name,
-    url: created.external_urls?.spotify || spotifyWebUrl("playlist", created.id),
+    url: playlistUrl,
     totalTracks: params.uris.length,
   };
 }
@@ -312,11 +317,16 @@ export async function addPlaylistTracks(params: {
       body.position = currentPosition;
       currentPosition += batch.length;
     }
-    const payload = await request<{ snapshot_id?: string }>(
-      `/playlists/${encodeURIComponent(params.playlistId)}/items`,
-      { method: "POST", body },
-    );
-    if (payload?.snapshot_id) snapshotId = payload.snapshot_id;
+    try {
+      const payload = await request<{ snapshot_id?: string }>(
+        `/playlists/${encodeURIComponent(params.playlistId)}/items`,
+        { method: "POST", body },
+      );
+      if (payload?.snapshot_id) snapshotId = payload.snapshot_id;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Added ${offset}/${params.uris.length} tracks before failure: ${reason}`);
+    }
   }
   return snapshotId;
 }
@@ -333,13 +343,43 @@ export async function removePlaylistTracks(params: {
       items: batch.map((uri) => ({ uri })),
     };
     if (snapshotId) body.snapshot_id = snapshotId;
-    const payload = await request<{ snapshot_id?: string }>(
-      `/playlists/${encodeURIComponent(params.playlistId)}/items`,
-      { method: "DELETE", body },
-    );
-    if (payload?.snapshot_id) snapshotId = payload.snapshot_id;
+    try {
+      const payload = await request<{ snapshot_id?: string }>(
+        `/playlists/${encodeURIComponent(params.playlistId)}/items`,
+        { method: "DELETE", body },
+      );
+      if (payload?.snapshot_id) snapshotId = payload.snapshot_id;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Removed ${offset}/${params.uris.length} track URIs before failure: ${reason}`,
+      );
+    }
   }
   return snapshotId;
+}
+
+export async function getPlaylistDetails(playlistId: string): Promise<{
+  id: string;
+  name: string;
+  description: string;
+  isPublic: boolean;
+  snapshotId: string;
+}> {
+  const raw = await request<{
+    id?: string;
+    name?: string;
+    description?: string;
+    public?: boolean;
+    snapshot_id?: string;
+  }>(`/playlists/${encodeURIComponent(playlistId)}?fields=id,name,description,public,snapshot_id`);
+  return {
+    id: raw?.id || playlistId,
+    name: raw?.name || playlistId,
+    description: raw?.description || "",
+    isPublic: raw?.public === true,
+    snapshotId: raw?.snapshot_id || "",
+  };
 }
 
 export async function updatePlaylistDetails(params: {

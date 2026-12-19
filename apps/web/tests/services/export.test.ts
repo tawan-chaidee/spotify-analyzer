@@ -4,10 +4,19 @@ import {
   createCompleteJson,
   createCurrentCsv,
   createCurrentJson,
+  csvCell,
 } from "../../src/services/export";
 import { createListeningFixture } from "../fixtures/listening";
 
 describe("exports", () => {
+  it("neutralizes spreadsheet formula prefixes and CR in CSV cells", () => {
+    expect(csvCell("=CMD()")).toBe("'=CMD()");
+    expect(csvCell("+1+1")).toBe("'+1+1");
+    expect(csvCell("-2+3")).toBe("'-2+3");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(csvCell("line1\r\nline2")).toBe('"line1\r\nline2"');
+  });
+
   it("escapes commas and quotes in CSV", () => {
     const file = createCurrentCsv(
       createListeningFixture(),

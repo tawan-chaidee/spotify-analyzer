@@ -73,7 +73,14 @@ export async function workflowEnrich(params: {
   const limit = params.limit && params.limit > 0 ? params.limit : Infinity;
   const budget = params.budget !== undefined && params.budget >= 0 ? params.budget : Infinity;
 
-  const tracks = playlist.items.filter((i) => Boolean(i.trackId)).slice(0, limit);
+  const seenTracks = new Set<string>();
+  const tracks = playlist.items
+    .filter((i) => {
+      if (!i.trackId || seenTracks.has(i.trackId)) return false;
+      seenTracks.add(i.trackId);
+      return true;
+    })
+    .slice(0, limit);
   const albums = extractAlbumEntities(playlist).slice(0, limit);
   const artists = extractArtistEntities(playlist).slice(0, limit);
 
