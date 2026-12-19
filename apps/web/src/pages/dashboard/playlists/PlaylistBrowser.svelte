@@ -80,22 +80,27 @@
             type="button"
             aria-pressed={selectedPlaylistId === playlist.id}
             class={cn(
-              "grid w-full grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3",
-              "rounded-control border border-line/70 bg-main/30 p-3 text-left text-inherit transition-colors",
+              "group grid w-full grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3",
+              "rounded-control border border-line/70 border-l-2 border-l-transparent bg-main/30 p-3 text-left text-inherit transition-colors",
               "hover:border-foreground/20 hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2",
               "focus-visible:outline-highlight",
               selectedPlaylistId === playlist.id &&
-                "border-highlight/30 bg-foreground/[0.07]",
+                "border-highlight/40 border-l-highlight bg-highlight/[0.08]",
             )}
             onclick={() => onselect(playlist.id)}
           >
             <Artwork
               src={playlist.imageUrl}
               title={playlist.name}
-              class="size-[52px]"
+              class="size-[52px] shadow-md motion-safe:transition-transform motion-safe:duration-200 group-hover:scale-105"
             />
             <span class="min-w-0">
-              <strong class="line-clamp-2 text-[15px] leading-snug">
+              <strong
+                class={cn(
+                  "line-clamp-2 text-[15px] font-semibold leading-snug",
+                  selectedPlaylistId === playlist.id && "text-highlight",
+                )}
+              >
                 {playlist.name}
               </strong>
               <span class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">
