@@ -15,6 +15,13 @@ export default defineConfig({
         "src/services/**/*.ts",
         "src/utils/**/*.ts",
       ],
+      exclude: ["src/api/spotify/types.ts"],
+      thresholds: {
+        lines: 65,
+        branches: 55,
+        functions: 70,
+        statements: 65,
+      },
     },
   },
 });

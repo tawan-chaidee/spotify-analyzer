@@ -20,6 +20,7 @@
     "test:unit": "node --test test/unit/*.test.ts",
     "pretest": "npm run build",
     "test": "node --test test/unit/*.test.ts test/integration/*.test.ts",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=65 --test-coverage-branches=60 --test-coverage-functions=65 test/unit/*.test.ts test/integration/*.test.ts",
     "lint": "biome check src test evals",
     "format": "biome check --write src test evals",
     "eval:agent": "node --env-file=.env evals/runner.ts",
