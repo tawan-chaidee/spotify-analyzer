@@ -67,7 +67,7 @@ npm install
 npm -w @spotify-suite/web run dev:demo  # Web app offline demo (no Spotify login)
 npm run dev:web                         # Web app live → http://127.0.0.1:8000/
 npm run dev:curate -- --help            # Experimental CLI
-npm run verify                          # Build core + run all 76 unit & integration tests
+npm run verify                          # Build core + run all 85 unit & integration tests
 npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regression tests
 ```
 
@@ -91,7 +91,7 @@ npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regress
 - **Shared Browser + Node Core (`packages/core`):** Zero-dependency Web Crypto PKCE (S256) and origin-pinned `createSpotifyHttp` (401 refresh retry, 429 backoff).
 - **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors (`LRCLIB`, `iTunes`, `Deezer`, `Wikipedia`), atomic concurrency-safe 30-day cache + patch overlay, Thai/English TF-IDF + chorus extraction.
 - **Non-Destructive Transactional Writes:** LIS + contiguous block moves with Spotify `snapshot_id` locking, pre-write backups, post-write verification, and prompt-injection guardrails.
-- **Hardened CI/CD & Verification:** **95 automated CI tests** (`core` 2, `web` 56 Vitest + 19 Playwright E2E/visual, `curate` 18 unit/E2E) + `npm audit` gate, SHA-pinned Actions, npm provenance, Dependabot, and PR-protected `main` + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`).
+- **Hardened CI/CD & Observability:** **104 automated CI tests** (`core` 4, `web` 63 Vitest + 19 Playwright E2E/visual, `curate` 18 unit/E2E) with coverage ratchet floors, live Step Summary reports, `npm audit` gate, SHA-pinned Actions, npm provenance, Dependabot, PR-protected `main`, post-deploy live smoke checks, and Grafana Cloud Synthetic Monitoring + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`).
 
 **Privacy & Spotify API:** Both apps use PKCE with a public Client ID (never a Client Secret). Spotify's Web API caps `/me/top/*` at 50 items per range; BYO Client ID avoids shared Development Mode allowlists.
 
