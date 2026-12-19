@@ -81,96 +81,7 @@
   {CONTENT.connection.ownDescription}
 </p>
 
-<ol class="m-0 grid list-none gap-4 p-0">
-  <li class="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
-    <span
-      class="grid size-7 place-items-center rounded-full bg-highlight/15 text-xs font-black text-highlight"
-    >
-      1
-    </span>
-    <div>
-      <strong class="block text-sm">
-        {CONTENT.connection.createTitle}
-      </strong>
-      <p class="mb-2 mt-1 text-sm leading-relaxed text-muted">
-        {CONTENT.connection.createDescription}
-      </p>
-      <div class="flex flex-wrap gap-2">
-        <Button
-          href={CONTENT.connection.createAppUrl}
-          external
-          size="compact"
-        >
-          {CONTENT.connection.createApp}
-        </Button>
-        <Button
-          href={CONTENT.connection.openDashboardUrl}
-          external
-          variant="ghost"
-          size="compact"
-        >
-          {CONTENT.connection.openDashboard}
-        </Button>
-      </div>
-    </div>
-  </li>
-
-  <li class="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
-    <span
-      class="grid size-7 place-items-center rounded-full bg-highlight/15 text-xs font-black text-highlight"
-    >
-      2
-    </span>
-    <div class="min-w-0">
-      <strong class="block text-sm">
-        {CONTENT.connection.redirectTitle}
-      </strong>
-      <p class="mb-2 mt-1 text-sm leading-relaxed text-muted">
-        {CONTENT.connection.redirectDescription}
-      </p>
-      <div class="flex items-stretch gap-2">
-        <code
-          class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-control border border-line bg-main/40 px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground"
-        >
-          {redirectUri || CONTENT.connection.redirectUnavailable}
-        </code>
-        <Button
-          variant="secondary"
-          size="compact"
-          disabled={!redirectUri}
-          onclick={copyRedirectUri}
-        >
-          {CONTENT.connection.copy}
-        </Button>
-      </div>
-      <InlineFeedback
-        kind={copyStatus === CONTENT.connection.copyFailed
-          ? "error"
-          : "success"}
-        message={copyStatus}
-        class="mt-1 min-h-4 text-xs"
-      />
-    </div>
-  </li>
-
-  <li class="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
-    <span
-      class="grid size-7 place-items-center rounded-full bg-highlight/15 text-xs font-black text-highlight"
-    >
-      3
-    </span>
-    <div>
-      <strong class="block text-sm">
-        {CONTENT.connection.clientIdTitle}
-      </strong>
-      <p class="mb-2 mt-1 text-sm leading-relaxed text-muted">
-        {CONTENT.connection.clientIdDescription}
-      </p>
-    </div>
-  </li>
-</ol>
-
-<form onsubmit={handleSubmit} novalidate class="mt-4">
+<form onsubmit={handleSubmit} novalidate>
   <label
     for="spotify-client-id"
     class="mb-1.5 block text-sm font-bold"
@@ -221,6 +132,112 @@
 <p class="mb-0 mt-3 text-xs leading-relaxed text-muted">
   {CONTENT.connection.clientIdPrivacy}
 </p>
+
+<details class="group mt-4 rounded-control border border-line bg-white/[.02]">
+  <summary
+    class="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-white/[.04] [&::-webkit-details-marker]:hidden"
+  >
+    <span>How to get a Client ID (3 steps)</span>
+    <span
+      aria-hidden="true"
+      class="text-xs text-muted transition-transform duration-150 group-open:rotate-180"
+    >
+      ▾
+    </span>
+  </summary>
+
+  <ol class="m-0 grid list-none gap-4 border-t border-line p-3.5">
+    <li class="grid grid-cols-[24px_minmax(0,1fr)] gap-2.5">
+      <span
+        class="grid size-6 place-items-center rounded-full bg-highlight/15 text-xs font-black text-highlight"
+      >
+        1
+      </span>
+      <div class="min-w-0">
+        <strong class="block text-sm">
+          {CONTENT.connection.createTitle}
+        </strong>
+        <p class="mb-2.5 mt-1 text-xs leading-relaxed text-muted">
+          {CONTENT.connection.createDescription}
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <Button
+            href={CONTENT.connection.createAppUrl}
+            external
+            size="compact"
+            class="whitespace-nowrap px-2.5 text-xs"
+          >
+            {CONTENT.connection.createApp}
+          </Button>
+          <Button
+            href={CONTENT.connection.openDashboardUrl}
+            external
+            variant="ghost"
+            size="compact"
+            class="whitespace-nowrap px-2.5 text-xs"
+          >
+            {CONTENT.connection.openDashboard}
+          </Button>
+        </div>
+      </div>
+    </li>
+
+    <li class="grid grid-cols-[24px_minmax(0,1fr)] gap-2.5">
+      <span
+        class="grid size-6 place-items-center rounded-full bg-highlight/15 text-xs font-black text-highlight"
+      >
+        2
+      </span>
+      <div class="min-w-0">
+        <strong class="block text-sm">
+          {CONTENT.connection.redirectTitle}
+        </strong>
+        <p class="mb-2.5 mt-1 text-xs leading-relaxed text-muted">
+          {CONTENT.connection.redirectDescription}
+        </p>
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+          <code
+            class="min-w-0 flex-1 break-all rounded-control border border-line bg-main/40 px-3 py-2 font-mono text-xs leading-relaxed text-foreground sm:break-normal"
+          >
+            {redirectUri || CONTENT.connection.redirectUnavailable}
+          </code>
+          <Button
+            variant="secondary"
+            size="compact"
+            disabled={!redirectUri}
+            onclick={copyRedirectUri}
+            class="shrink-0 sm:self-stretch"
+          >
+            {CONTENT.connection.copy}
+          </Button>
+        </div>
+        <InlineFeedback
+          kind={copyStatus === CONTENT.connection.copyFailed
+            ? "error"
+            : "success"}
+          message={copyStatus}
+          class="mt-1 min-h-4 text-xs"
+        />
+      </div>
+    </li>
+
+    <li class="grid grid-cols-[24px_minmax(0,1fr)] gap-2.5">
+      <span
+        class="grid size-6 place-items-center rounded-full bg-highlight/15 text-xs font-black text-highlight"
+      >
+        3
+      </span>
+      <div class="min-w-0">
+        <strong class="block text-sm">
+          {CONTENT.connection.clientIdTitle}
+        </strong>
+        <p class="mb-0 mt-1 text-xs leading-relaxed text-muted">
+          {CONTENT.connection.clientIdDescription}
+        </p>
+      </div>
+    </li>
+  </ol>
+</details>
 
 {#if ownerAvailable}
   <div class="mt-4 border-t border-line pt-4">

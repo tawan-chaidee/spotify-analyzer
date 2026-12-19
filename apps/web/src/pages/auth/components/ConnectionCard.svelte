@@ -119,7 +119,7 @@
       {message}
       class="mt-4 min-h-5"
     />
-  {:else if message}
+  {:else if message && message !== CONTENT.connection.initialMessage}
     <p role="status" class="mb-0 mt-4 text-center text-xs text-muted">
       {message}
     </p>
