@@ -155,11 +155,11 @@
     aria-expanded={open}
     aria-controls={open ? listboxId : undefined}
     aria-label={`${label}: ${selected.label}`}
-    class="group relative flex min-h-12 w-full items-center justify-between gap-2.5 overflow-hidden rounded-pill border border-line bg-[#111] px-3 text-left text-foreground transition-colors hover:border-foreground/25 hover:bg-[#1b1b1b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
+    class="group relative flex min-h-12 w-full items-center justify-between gap-2.5 overflow-hidden rounded-pill border border-line bg-main px-3 text-left text-foreground transition-colors hover:border-foreground/25 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
     onclick={toggle}
   >
     <span class="min-w-0 flex-1">
-      <span class="block whitespace-nowrap text-[10px] font-medium leading-none text-muted">
+      <span class="block whitespace-nowrap text-xs font-medium leading-none text-muted">
         {label}
       </span>
       <span class="mt-1 block truncate text-[13px] font-bold leading-tight">
@@ -187,7 +187,7 @@
     <div
       bind:this={desktopMenu}
       id={listboxId}
-      class="absolute left-0 top-[calc(100%+0.5rem)] z-30 min-w-full overflow-hidden rounded-control border border-line bg-[#202020] p-1 shadow-2xl shadow-black/50"
+      class="absolute left-0 top-[calc(100%+0.5rem)] z-30 min-w-full overflow-hidden rounded-control border border-line bg-surface-raised p-1 shadow-2xl shadow-black/50"
       role="listbox"
       tabindex="-1"
       aria-label={label}

@@ -7,8 +7,8 @@
   } from "../../../../services/content";
   import Artwork from "../../../../ui/components/Artwork.svelte";
   import Card from "../../../../ui/components/Card.svelte";
-  import { smallLabelClass } from "../../../../ui/styles";
-  import { safeSpotifyUrl } from "../../../../utils/url";
+  import { typography } from "../../../../ui/styles";
+  import { safeArtworkUrl, safeSpotifyUrl } from "../../../../utils/url";
 
   type Props = {
     card: SpotlightCardModel;
@@ -17,6 +17,7 @@
 
   let { card, range }: Props = $props();
   const href = $derived(safeSpotifyUrl(card.spotifyUrl));
+  const glowSrc = $derived(safeArtworkUrl(card.imageUrl));
   const kicker = $derived(
     card.kind === "track"
       ? CONTENT.ranking.trackKicker
@@ -25,28 +26,36 @@
 </script>
 
 {#snippet content()}
+  {#if glowSrc}
+    <img
+      src={glowSrc}
+      alt=""
+      aria-hidden="true"
+      class="pointer-events-none absolute -left-8 top-1/2 size-44 -translate-y-1/2 scale-125 rounded-full object-cover opacity-25 blur-3xl"
+    />
+  {/if}
   <Artwork
     src={card.imageUrl}
     title={card.title}
     size={108}
-    class="size-[68px] shadow-xl sm:size-[108px]"
+    class="relative z-10 size-[68px] shadow-xl sm:size-[108px]"
   />
-  <span class="min-w-0">
-    <span class={`${smallLabelClass} mb-1.5 text-[10px] tracking-[0.08em] sm:mb-2 sm:text-[11px]`}>
+  <span class="relative z-10 min-w-0">
+    <span class={`${typography.eyebrow} mb-1.5 tracking-[0.1em] sm:mb-2`}>
       {kicker} · {rangeLabel(range)}
     </span>
     <span
-      class="line-clamp-2 text-lg font-black leading-tight tracking-[-0.04em] sm:text-2xl"
+      class="line-clamp-2 text-lg font-bold leading-tight tracking-[-0.025em] sm:text-2xl"
     >
       {card.title}
     </span>
-    <span class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted sm:mt-2">
+    <span class={`mt-1.5 line-clamp-2 ${typography.body} sm:mt-2`}>
       {card.subtitle}
     </span>
   </span>
 {/snippet}
 
-<Card tone="interactive" class="overflow-hidden">
+<Card tone="interactive" class="relative overflow-hidden">
   {#if href}
     <a
       {href}

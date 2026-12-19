@@ -27,7 +27,7 @@ export const CONTENT = {
     openDashboardUrl: "https://developer.spotify.com/dashboard",
     redirectTitle: "Add this redirect URI",
     redirectDescription:
-      "Copy the full link into your Spotify app's Redirect URIs. Include the final slash.",
+      "Copy the full link into your Spotify app's Redirect URIs.",
     copy: "Copy",
     copied: "Copied",
     copyFailed: "Could not copy. Select the link and copy it manually.",
@@ -35,7 +35,7 @@ export const CONTENT = {
     clientIdDescription:
       "Open your Spotify app, go to Settings, and copy the Client ID.",
     clientIdLabel: "Spotify Client ID",
-    clientIdPlaceholder: "Paste the 32-character Client ID",
+    clientIdPlaceholder: "Paste 32-char Client ID",
     invalidClientId:
       "That does not look like a Spotify Client ID. Check the value in your Spotify app settings.",
     clientIdPrivacy:

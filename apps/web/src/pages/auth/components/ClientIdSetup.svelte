@@ -130,7 +130,7 @@
       </p>
       <div class="flex items-stretch gap-2">
         <code
-          class="min-w-0 flex-1 break-all rounded-control border border-line bg-main/40 px-3 py-2 font-mono text-xs leading-relaxed text-foreground"
+          class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-control border border-line bg-main/40 px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground"
         >
           {redirectUri || CONTENT.connection.redirectUnavailable}
         </code>
@@ -225,14 +225,14 @@
 {#if ownerAvailable}
   <div class="mt-4 border-t border-line pt-4">
     <Button
-      variant="ghost"
+      variant="secondary"
       block
       disabled={busy}
       onclick={onowneraccess}
     >
       {CONTENT.connection.ownerAccess}
     </Button>
-    <p class="mb-0 mt-1 text-center text-xs text-muted">
+    <p class="mb-0 mt-2 text-center text-xs text-muted">
       {CONTENT.connection.ownerDescription}
     </p>
   </div>
