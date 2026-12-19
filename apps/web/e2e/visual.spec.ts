@@ -56,4 +56,37 @@ for (const { suffix, viewport } of viewports) {
       maxDiffPixelRatio: 0.02,
     });
   });
+
+  test(`matches the playlists-${suffix} visual baseline`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await seedAuth(page);
+    await mockSpotify(page);
+    await page.goto("/");
+
+    await expect(
+      page.getByText("Your listening, in one place."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Playlists" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Your playlist library" }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-component="playlist-list"] li'),
+    ).toHaveCount(3);
+    await page.waitForFunction(async () => {
+      await document.fonts.ready;
+      return Array.from(document.images)
+        .filter(
+          (image) =>
+            image.getBoundingClientRect().top < window.innerHeight,
+        )
+        .every((image) => image.complete);
+    });
+
+    await expect(page).toHaveScreenshot(`playlists-${suffix}.png`, {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixelRatio: 0.02,
+    });
+  });
 }
