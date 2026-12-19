@@ -9,9 +9,16 @@
   type Props = {
     insights: InsightModel;
     selection: DashboardSelection;
+    selectedYear?: string | null;
+    onyearselect?: (year: string) => void;
   };
 
-  let { insights, selection }: Props = $props();
+  let {
+    insights,
+    selection,
+    selectedYear = null,
+    onyearselect,
+  }: Props = $props();
 </script>
 
 <Panel
@@ -45,8 +52,15 @@
       </div>
       {#if insights.releaseYears.length}
         {#each insights.releaseYears as item (item.year)}
-          <div
-            class="my-2 grid grid-cols-[3rem_1fr_2rem] items-center gap-2 text-xs text-muted"
+          <button
+            type="button"
+            aria-pressed={selectedYear === item.year}
+            class={`my-1 grid w-full grid-cols-[3rem_1fr_2rem] items-center gap-2 rounded-control px-1.5 py-1 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-highlight ${
+              selectedYear === item.year
+                ? "bg-highlight/15 text-foreground"
+                : "text-muted hover:bg-foreground/5 hover:text-foreground"
+            }`}
+            onclick={() => onyearselect?.(item.year)}
           >
             <span>{item.year}</span>
             <progress
@@ -56,7 +70,7 @@
               aria-label={`${item.year} share`}
             ></progress>
             <strong class="text-right">{item.count}</strong>
-          </div>
+          </button>
         {/each}
       {:else}
         <p class="text-sm text-muted">

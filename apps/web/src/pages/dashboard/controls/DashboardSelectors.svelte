@@ -47,7 +47,7 @@
 </script>
 
 <div
-  class="relative z-10 mb-6 mt-5 grid gap-2 rounded-[3px] border border-line bg-secondary p-2 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:p-2.5"
+  class="sticky top-2 z-20 mb-5 mt-4 grid gap-2 rounded-[3px] border border-line bg-secondary/90 p-2 shadow-lg shadow-black/40 backdrop-blur-md lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:p-2.5"
 >
   {#if mode !== "shared"}
     <DashboardViewSwitch view={view} onchange={onviewchange} />
