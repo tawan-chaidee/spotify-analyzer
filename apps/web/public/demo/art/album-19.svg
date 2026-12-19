@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
-  <rect width="640" height="640" fill="#381924"/>
-  <rect x="335" y="42" width="260" height="260" rx="28" fill="#ff5c8a" opacity=".24"/>
-  <circle cx="465" cy="172" r="76" fill="#f4b942" opacity=".45"/>
-  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#fde6ee" stroke-opacity=".22" stroke-width="4"/>
-  <text x="46" y="76" fill="#ff5c8a" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4">DEMO · DC</text>
-  <text x="46" y="400" fill="#fde6ee" font-family="Georgia, serif" font-size="50" font-weight="700"><tspan x="46" dy="0">SCARLET</tspan></text>
-  <text x="48" y="588" fill="#fde6ee" fill-opacity=".8" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">DOJA CAT</text>
-</svg>

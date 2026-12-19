@@ -21,6 +21,7 @@ interface DemoPlaylist extends SpotifyPlaylistDto {
 interface DemoFixture {
   tracks: Record<string, SpotifyTopItemsResponse<SpotifyTrackDto>>;
   artists: Record<string, SpotifyTopItemsResponse<SpotifyArtistDto>>;
+  extra_tracks?: SpotifyTrackDto[];
   playlists: {
     current_user_id: string;
     items: DemoPlaylist[];
@@ -79,9 +80,10 @@ export function createDemoSpotifyClient(): SpotifyClient {
       if (!playlist) return [];
 
       const tracks = new Map(
-        Object.values(fixture.tracks)
-          .flatMap((page) => page.items)
-          .map((track) => [track.id, track]),
+        [
+          ...Object.values(fixture.tracks).flatMap((page) => page.items),
+          ...(fixture.extra_tracks || []),
+        ].map((track) => [track.id, track]),
       );
       const items: SpotifyPlaylistTrackItemDto[] = playlist.track_ids.map(
         (trackId, index) => ({
