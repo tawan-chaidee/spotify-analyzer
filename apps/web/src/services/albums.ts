@@ -1,4 +1,5 @@
 import type { RankingRow, Track } from "../models/listening";
+import { parseReleaseYear } from "./search";
 
 export interface AlbumRankingEntry extends RankingRow {
   score: number;
@@ -10,6 +11,7 @@ export interface AlbumRankingEntry extends RankingRow {
 interface AlbumAggregate {
   id: string;
   title: string;
+  releaseYear: number | null;
   imageUrl: string;
   spotifyUrl: string;
   artistNames: Set<string>;
@@ -29,6 +31,7 @@ export function rankAlbums(tracks: Track[]): AlbumRankingEntry[] {
     const existing = albums.get(albumId) || {
       id: albumId,
       title: track.album.title || "Unknown album",
+      releaseYear: parseReleaseYear(track.album.releaseDate),
       imageUrl: track.album.imageUrl,
       spotifyUrl: track.album.spotifyUrl,
       artistNames: new Set<string>(),
@@ -65,6 +68,8 @@ export function rankAlbums(tracks: Track[]): AlbumRankingEntry[] {
       } · ${album.score} pts`,
       imageUrl: album.imageUrl,
       spotifyUrl: album.spotifyUrl,
+      releaseYear: album.releaseYear,
+      searchFields: [album.title, ...album.artistNames],
       score: album.score,
       trackCount: album.trackCount,
       bestTrackRank: album.bestTrackRank,

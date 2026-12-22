@@ -29,6 +29,7 @@ export interface Track {
 export interface Artist {
   id: string;
   name: string;
+  genres?: string[];
   imageUrl: string;
   spotifyUrl: string;
 }
@@ -49,6 +50,8 @@ export interface RankingRow {
   subtitle: string;
   imageUrl: string;
   spotifyUrl: string;
+  releaseYear?: number | null;
+  searchFields?: string[];
   trend?: Trend;
 }
 

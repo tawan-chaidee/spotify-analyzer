@@ -14,6 +14,7 @@ import type {
 import { TIME_RANGES } from "../models/listening";
 import { rankAlbums } from "./albums";
 import { CONTENT } from "./content";
+import { parseReleaseYear } from "./search";
 import { formatDuration } from "../utils/format";
 
 export function createDashboardModel(
@@ -52,6 +53,8 @@ export function createDashboardModel(
       subtitle: `${track.artistNames.join(", ")} · ${track.album.title}`,
       imageUrl: track.album.imageUrl,
       spotifyUrl: track.spotifyUrl,
+      releaseYear: parseReleaseYear(track.album.releaseDate),
+      searchFields: [track.title, ...track.artistNames, track.album.title],
       trend: showTrend
         ? createTrend(yearlyRanks.get(track.id), index + 1)
         : undefined,
@@ -61,9 +64,13 @@ export function createDashboardModel(
       id: artist.id,
       rank: index + 1,
       title: artist.name,
-      subtitle: CONTENT.ranking.artistMeta,
+      subtitle:
+        artist.genres && artist.genres.length > 0
+          ? artist.genres.slice(0, 2).join(" · ")
+          : CONTENT.ranking.artistMeta,
       imageUrl: artist.imageUrl,
       spotifyUrl: artist.spotifyUrl,
+      searchFields: [artist.name, ...(artist.genres || [])],
       trend: showTrend
         ? createTrend(yearlyRanks.get(artist.id), index + 1)
         : undefined,
