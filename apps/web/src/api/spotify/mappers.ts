@@ -51,9 +51,13 @@ export function mapSpotifyTrack(track: SpotifyTrackDto): Track {
 }
 
 export function mapSpotifyArtist(artist: SpotifyArtistDto): Artist {
+  const genres = Array.isArray(artist.genres)
+    ? artist.genres.filter((genre): genre is string => typeof genre === "string" && Boolean(genre.trim()))
+    : undefined;
   return {
     id: artist.id,
     name: artist.name,
+    ...(genres && genres.length > 0 ? { genres } : {}),
     imageUrl: artist.images?.[0]?.url || "",
     spotifyUrl: spotifyUrl(
       artist.external_urls?.spotify,

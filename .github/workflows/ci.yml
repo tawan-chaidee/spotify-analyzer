@@ -169,8 +169,8 @@ jobs:
           else
             npx --workspace @spotify-suite/web playwright install --with-deps chromium
           fi
-      - name: Run functional E2E specs (App · OAuth · Demo · Share)
-        run: npm -w @spotify-suite/web run test:e2e -- e2e/app.spec.ts e2e/oauth.spec.ts e2e/share.spec.ts e2e/demo.spec.ts
+      - name: Run functional E2E specs (App · OAuth · Demo · Share · Search)
+        run: npm -w @spotify-suite/web run test:e2e -- e2e/app.spec.ts e2e/oauth.spec.ts e2e/share.spec.ts e2e/demo.spec.ts e2e/search.spec.ts
       - name: Upload Playwright failure artifacts
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

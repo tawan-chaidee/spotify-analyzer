@@ -3,6 +3,7 @@ import type {
   PlaylistSort,
   PlaylistSummary,
 } from "../models/playlist";
+import { createSearchIndex } from "./search";
 
 export function filterAndSortPlaylists(
   playlists: PlaylistSummary[],
@@ -12,23 +13,25 @@ export function filterAndSortPlaylists(
     sort: PlaylistSort;
   },
 ): PlaylistSummary[] {
-  const normalizedQuery = options.query.trim().toLowerCase();
-  const filtered = playlists.filter((playlist) => {
+  const byAccess = playlists.filter((playlist) => {
     if (options.filter === "owned" && !playlist.isOwned) return false;
     if (options.filter === "followed" && playlist.isOwned) return false;
-    if (!normalizedQuery) return true;
-    return `${playlist.name} ${playlist.ownerName}`
-      .toLowerCase()
-      .includes(normalizedQuery);
+    return true;
   });
 
+  const filtered = options.query.trim()
+    ? createSearchIndex(byAccess, (playlist) => ({
+        fields: [playlist.name, playlist.ownerName, playlist.description],
+      })).search(options.query)
+    : byAccess;
+
   if (options.sort === "name") {
-    return filtered.sort((left, right) =>
+    return [...filtered].sort((left, right) =>
       left.name.localeCompare(right.name),
     );
   }
   if (options.sort === "tracks") {
-    return filtered.sort(
+    return [...filtered].sort(
       (left, right) => right.trackCount - left.trackCount,
     );
   }

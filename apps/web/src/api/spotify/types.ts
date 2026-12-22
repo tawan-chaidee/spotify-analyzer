@@ -7,6 +7,7 @@ export interface SpotifyImageDto {
 export interface SpotifyArtistDto {
   id: string;
   name: string;
+  genres?: string[];
   images?: SpotifyImageDto[];
   external_urls?: { spotify?: string };
 }
