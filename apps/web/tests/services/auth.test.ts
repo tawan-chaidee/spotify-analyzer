@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  appPathFor,
   AUTH_TOKEN_STORAGE_KEY,
   clearAuth,
   createAuthService,
@@ -42,6 +43,25 @@ describe("Spotify redirect URI", () => {
         hostname: "music.example.com",
         origin: "https://music.example.com",
         pathname: "/",
+      }),
+    ).toBe("https://music.example.com/");
+  });
+
+  it("strips /s/:id and /callback segments from appPathFor and redirectUriFor", () => {
+    expect(appPathFor("/")).toBe("/");
+    expect(appPathFor("/callback")).toBe("/");
+    expect(appPathFor("/spotify/callback")).toBe("/spotify/");
+    expect(appPathFor("/s/AbCdEf123456")).toBe("/");
+    expect(appPathFor("/s/AbCdEf123456/")).toBe("/");
+    expect(appPathFor("/spotify/s/AbCdEf123456")).toBe("/spotify/");
+    expect(appPathFor("/other")).toBe("/other");
+
+    expect(
+      redirectUriFor({
+        protocol: "https:",
+        hostname: "music.example.com",
+        origin: "https://music.example.com",
+        pathname: "/s/AbCdEf123456",
       }),
     ).toBe("https://music.example.com/");
   });

@@ -18,15 +18,28 @@ test("creates and opens a no-login share link", async ({
   expect(shareUrl).toContain("#share=gz.");
 
   const sharedPage = await context.newPage();
+  await mockSpotify(sharedPage);
   await sharedPage.goto(shareUrl);
   await expect(sharedPage.getByText("Your friend’s taste.")).toBeVisible();
   await expect(sharedPage.getByText("See your own taste")).toBeVisible();
   await expect(
     sharedPage.getByRole("button", { name: "Playlists" }),
   ).toHaveCount(0);
+
+  const ownTasteLink = sharedPage.getByRole("link", {
+    name: "See your own taste",
+  });
+  await expect(ownTasteLink).toHaveAttribute("href", "/");
+  await ownTasteLink.click();
+  await expect(sharedPage).toHaveURL("http://127.0.0.1:5174/");
+  await expect(sharedPage.getByText("Your friend’s taste.")).toHaveCount(0);
+  await expect(
+    sharedPage.getByRole("button", { name: "Playlists" }),
+  ).toBeVisible();
 });
 
 test("creates and opens a short /s/:id share link when /api/share is available", async ({
+  browser,
   context,
   page,
 }) => {
@@ -57,7 +70,9 @@ test("creates and opens a short /s/:id share link when /api/share is available",
   const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
   expect(shareUrl).toBe(`http://127.0.0.1:5174/s/${shortId}`);
 
+  // Signed-in user opening a short share link can return to their own dashboard.
   const sharedPage = await context.newPage();
+  await mockSpotify(sharedPage);
   await sharedPage.route(`**/api/share/${shortId}`, async (route) => {
     await route.fulfill({
       status: 200,
@@ -68,6 +83,44 @@ test("creates and opens a short /s/:id share link when /api/share is available",
   await sharedPage.goto(shareUrl);
   await expect(sharedPage.getByText("Your friend’s taste.")).toBeVisible();
   await expect(sharedPage.getByText("See your own taste")).toBeVisible();
+
+  const ownTasteLink = sharedPage.getByRole("link", {
+    name: "See your own taste",
+  });
+  await expect(ownTasteLink).toHaveAttribute("href", "/");
+  await ownTasteLink.click();
+  await expect(sharedPage).toHaveURL("http://127.0.0.1:5174/");
+  await expect(sharedPage.getByText("Your friend’s taste.")).toHaveCount(0);
+  await expect(
+    sharedPage.getByRole("button", { name: "Playlists" }),
+  ).toBeVisible();
+
+  // Signed-out visitor opening a short share link returns to the login page at "/".
+  const visitorContext = await browser.newContext();
+  try {
+    const visitorPage = await visitorContext.newPage();
+    await visitorPage.route(`**/api/share/${shortId}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: savedPayload,
+      });
+    });
+    await visitorPage.goto(shareUrl);
+    await expect(visitorPage.getByText("Your friend’s taste.")).toBeVisible();
+
+    const visitorOwnTasteLink = visitorPage.getByRole("link", {
+      name: "See your own taste",
+    });
+    await expect(visitorOwnTasteLink).toHaveAttribute("href", "/");
+    await visitorOwnTasteLink.click();
+    await expect(visitorPage).toHaveURL("http://127.0.0.1:5174/");
+    await expect(
+      visitorPage.getByRole("button", { name: /Try interactive demo/ }),
+    ).toBeVisible();
+  } finally {
+    await visitorContext.close();
+  }
 });
 
 test("shows a clear message for expired short share links", async ({ page }) => {
@@ -82,6 +135,7 @@ test("shows a clear message for expired short share links", async ({ page }) => 
   await expect(
     page.getByText(/This share link has expired or does not exist/),
   ).toBeVisible();
+  await expect(page).toHaveURL("http://127.0.0.1:5174/");
 });
 
 test("rejects malformed share links", async ({ page }) => {
@@ -89,4 +143,5 @@ test("rejects malformed share links", async ({ page }) => {
   await expect(
     page.getByText(/Unable to open shared view/),
   ).toBeVisible();
+  await expect(page).toHaveURL("http://127.0.0.1:5174/");
 });

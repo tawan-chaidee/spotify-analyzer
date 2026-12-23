@@ -15,6 +15,7 @@
     PlaylistSummary,
     PlaylistTrack,
   } from "../../models/playlist";
+  import { appPath } from "../../services/auth";
   import { CONTENT } from "../../services/content";
   import { filterAndSortPlaylists } from "../../services/playlist-view";
   import PageLayout from "../../shell/PageLayout.svelte";
@@ -111,7 +112,7 @@
 
   {#if mode === "shared" && onowntaste}
     <Button
-      href="./"
+      href={appPath()}
       variant="ghost"
       class="border border-line/80 bg-secondary/80 px-3 py-1.5 text-xs sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:text-sm"
       onclick={(event) => {
