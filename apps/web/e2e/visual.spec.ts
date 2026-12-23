@@ -31,7 +31,7 @@ for (const { suffix, viewport } of viewports) {
   test(`matches the dashboard-${suffix} visual baseline`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await seedAuth(page);
-    await mockSpotify(page);
+    await mockSpotify(page, { trackLimit: 16 });
     await page.goto("/");
 
     await expect(
@@ -39,20 +39,16 @@ for (const { suffix, viewport } of viewports) {
     ).toBeVisible();
     await expect(
       page.locator('[data-component="ranking-list"] li'),
-    ).toHaveCount(50);
+    ).toHaveCount(16);
     await page.waitForFunction(async () => {
       await document.fonts.ready;
-      return Array.from(document.images)
-        .filter(
-          (image) =>
-            image.getBoundingClientRect().top < window.innerHeight,
-        )
-        .every((image) => image.complete);
+      return Array.from(document.images).every((image) => image.complete);
     });
 
     await expect(page).toHaveScreenshot(`dashboard-${suffix}.png`, {
       animations: "disabled",
       caret: "hide",
+      fullPage: true,
       maxDiffPixelRatio: 0.02,
     });
   });
@@ -75,17 +71,13 @@ for (const { suffix, viewport } of viewports) {
     ).toHaveCount(3);
     await page.waitForFunction(async () => {
       await document.fonts.ready;
-      return Array.from(document.images)
-        .filter(
-          (image) =>
-            image.getBoundingClientRect().top < window.innerHeight,
-        )
-        .every((image) => image.complete);
+      return Array.from(document.images).every((image) => image.complete);
     });
 
     await expect(page).toHaveScreenshot(`playlists-${suffix}.png`, {
       animations: "disabled",
       caret: "hide",
+      fullPage: true,
       maxDiffPixelRatio: 0.02,
     });
   });

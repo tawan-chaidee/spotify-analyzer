@@ -58,7 +58,10 @@ export async function seedAuth(page: Page): Promise<void> {
   );
 }
 
-export async function mockSpotify(page: Page): Promise<void> {
+export async function mockSpotify(
+  page: Page,
+  options?: { trackLimit?: number },
+): Promise<void> {
   const data = await loadFixture();
 
   await page.route("https://**", async (route) => {
@@ -86,12 +89,16 @@ export async function mockSpotify(page: Page): Promise<void> {
     expect(url.searchParams.get("limit")).toBe("50");
     expect(type === "tracks" || type === "artists").toBe(true);
 
+    const payload = data[type as "tracks" | "artists"][range];
+    const items =
+      type === "tracks" && options?.trackLimit
+        ? payload.items.slice(0, options.trackLimit)
+        : payload.items;
+
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(
-        data[type as "tracks" | "artists"][range],
-      ),
+      body: JSON.stringify({ ...payload, items }),
     });
   });
 
