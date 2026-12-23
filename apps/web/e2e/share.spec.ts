@@ -47,11 +47,13 @@ test("creates and opens a short /s/:id share link when /api/share is available",
     origin: "http://127.0.0.1:5174",
   });
   let savedPayload = "";
+  let postCount = 0;
   const shortId = "AbCdEf123456";
 
   await seedAuth(page);
   await mockSpotify(page);
   await page.route("**/api/share", async (route) => {
+    postCount += 1;
     savedPayload = route.request().postData() || "";
     await route.fulfill({
       status: 201,
@@ -69,6 +71,20 @@ test("creates and opens a short /s/:id share link when /api/share is available",
   await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
   const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
   expect(shareUrl).toBe(`http://127.0.0.1:5174/s/${shortId}`);
+  expect(postCount).toBe(1);
+
+  // Clicking Copy again and even after a page reload reuses the 24h client cache (0 extra POSTs).
+  await page.getByText("Copy share link", { exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByText("Copy share link", { exact: true }),
+  ).toBeVisible();
+  await page.getByText("Copy share link", { exact: true }).click();
+  await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    shareUrl,
+  );
+  expect(postCount).toBe(1);
 
   // Signed-in user opening a short share link can return to their own dashboard.
   const sharedPage = await context.newPage();

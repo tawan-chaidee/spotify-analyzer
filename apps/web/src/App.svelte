@@ -50,6 +50,7 @@
     DATA_SOURCE === "mock" ? "mock" : "private",
   );
   let shareStatus = $state("");
+  let shareInFlight = false;
   let shareTimer: number | undefined;
   const callback = $derived(redirectUri());
 
@@ -272,7 +273,8 @@
   }
 
   async function share() {
-    if (!dashboardRuntime) return;
+    if (!dashboardRuntime || shareInFlight) return;
+    shareInFlight = true;
     shareStatus = CONTENT.dashboard.sharing;
     try {
       const { createShareUrl } = await import("./services/sharing/share");
@@ -287,6 +289,8 @@
     } catch (error) {
       shareStatus =
         error instanceof Error ? error.message : "Unable to create share link.";
+    } finally {
+      shareInFlight = false;
     }
   }
 
