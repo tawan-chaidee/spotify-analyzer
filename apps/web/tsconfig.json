@@ -18,6 +18,7 @@
   },
   "include": [
     "src",
+    "worker",
     "tests",
     "src/**/*.svelte",
     "svelte.config.js",
