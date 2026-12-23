@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CompactSnapshot } from "../../src/models/share";
 import { handleApiRequest, type WorkerEnv } from "../../worker/index";
 import {
+  createShareRecord,
   type D1DatabaseLike,
   type D1PreparedStatementLike,
   isAllowedShareArtworkUrl,
@@ -50,7 +51,12 @@ function createMockD1(): { db: D1DatabaseLike; rows: Map<string, StoredRow> } {
               number,
               number,
             ];
-            rows.set(id, { id, payload, created_at, expires_at });
+            const existing = rows.get(id);
+            if (existing && query.includes("ON CONFLICT(id) DO UPDATE")) {
+              rows.set(id, { ...existing, expires_at });
+            } else {
+              rows.set(id, { id, payload, created_at, expires_at });
+            }
           } else if (query.startsWith("DELETE FROM shares")) {
             const [now] = args as [number];
             for (const [id, row] of rows) {
@@ -162,6 +168,30 @@ describe("Worker share API & D1 store", () => {
     expect(getRes.headers.get("Cache-Control")).toContain("immutable");
     expect(getRes.headers.get("X-Frame-Options")).toBe("DENY");
     expect(await getRes.json()).toEqual(snapshot);
+  });
+
+  it("deduplicates identical snapshots by content hash and refreshes TTL", async () => {
+    const { db, rows } = createMockD1();
+    const first = validSnapshot();
+    const sameContentDifferentTimestamp: CompactSnapshot = {
+      ...validSnapshot(),
+      created_at: "2026-12-24T12:34:56.000Z",
+    };
+
+    const rec1 = await createShareRecord(db, first, 1_000);
+    const rec2 = await createShareRecord(db, sameContentDifferentTimestamp, 5_000);
+
+    expect(rec2.id).toBe(rec1.id);
+    expect(rows.size).toBe(1);
+    expect(rows.get(rec1.id)?.created_at).toBe(1_000);
+    expect(rows.get(rec1.id)?.expires_at).toBeGreaterThan(rec1.expiresAt);
+
+    const changed = validSnapshot();
+    changed.data.tracks.medium_term[0][1] = "Paranoid Android";
+    const rec3 = await createShareRecord(db, changed, 6_000);
+
+    expect(rec3.id).not.toBe(rec1.id);
+    expect(rows.size).toBe(2);
   });
 
   it("rejects cross-origin POSTs, oversized bodies, invalid artwork URLs, and bad IDs", async () => {

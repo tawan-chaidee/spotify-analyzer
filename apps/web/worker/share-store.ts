@@ -45,9 +45,16 @@ export function isAllowedShareArtworkUrl(value: string): boolean {
   }
 }
 
-export function generateShareId(): string {
-  const bytes = new Uint8Array(9);
-  crypto.getRandomValues(bytes);
+export async function deriveShareId(snapshot: CompactSnapshot): Promise<string> {
+  const canonical = JSON.stringify({
+    version: snapshot.version,
+    data: snapshot.data,
+  });
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(canonical),
+  );
+  const bytes = new Uint8Array(digest, 0, 9);
   let binary = "";
   for (const byte of bytes) {
     binary += String.fromCharCode(byte);
@@ -132,13 +139,13 @@ export async function createShareRecord(
   snapshot: CompactSnapshot,
   now = Date.now(),
 ): Promise<{ id: string; expiresAt: number }> {
-  const id = generateShareId();
+  const id = await deriveShareId(snapshot);
   const expiresAt = now + SHARE_TTL_MS;
   const serialized = JSON.stringify(snapshot);
 
   await db
     .prepare(
-      "INSERT INTO shares (id, payload, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO shares (id, payload, created_at, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET expires_at = excluded.expires_at",
     )
     .bind(id, serialized, now, expiresAt)
     .run();
