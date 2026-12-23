@@ -15,6 +15,8 @@
   import {
     clearShareHash,
     hasShareHash,
+    hasShortSharePath,
+    readShareIdFromPath,
   } from "./services/sharing/hash";
 
   const APP_MODE = __APP_MODE__;
@@ -56,7 +58,9 @@
   });
 
   function initialPage(): AppPage {
-    if (hasShareHash() || APP_MODE === "demo") return "booting";
+    if (hasShareHash() || hasShortSharePath() || APP_MODE === "demo") {
+      return "booting";
+    }
 
     const params = new URLSearchParams(window.location.search);
     if (params.has("code") || params.has("error")) return "booting";
@@ -176,10 +180,15 @@
   async function initialize() {
     session.message = "";
 
-    if (hasShareHash()) {
+    const shortShareId = readShareIdFromPath();
+    if (hasShareHash() || shortShareId) {
       try {
-        const { openShareData } = await import("./services/sharing/share");
-        const data = await openShareData(window.location.hash);
+        const { openShareData, openShortShareData } = await import(
+          "./services/sharing/share"
+        );
+        const data = shortShareId
+          ? await openShortShareData(shortShareId)
+          : await openShareData(window.location.hash);
         const runtime = await prepareDashboardRuntime();
         runtime.controller.setSharedData(data);
         mode = "shared";

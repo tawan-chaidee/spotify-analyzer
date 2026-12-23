@@ -1,10 +1,24 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "spotify-analyzer",
+  "main": "./worker/index.ts",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "spotify-analyzer-shares",
+      "database_id": "6397aff4-ab15-4c46-b20a-c3f483f22075",
+      "migrations_dir": "./migrations"
+    }
+  ],
   "previews": {}
 }
