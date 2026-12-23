@@ -19,6 +19,7 @@ const PERSIST_KEY = "spotify-top-explorer-persist";
 const CALLBACK_CLIENT_ID_KEY =
   "spotify-top-explorer-callback-client-id";
 const LOCAL_CALLBACK_PATH = "/callback";
+const SHORT_SHARE_SUFFIX_RE = /\/s\/[A-Za-z0-9_-]{8,16}\/?$/;
 const EXPIRY_BUFFER_MS = 60_000;
 const TOKEN_TIMEOUT_MS = 15_000;
 const MAX_PERSISTENT_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -60,13 +61,24 @@ export interface AuthService {
 const randomString = createPkceVerifier;
 const codeChallenge = computePkceChallenge;
 
-export function appPath(): string {
-  const path = window.location.pathname;
-  if (path === LOCAL_CALLBACK_PATH || path.endsWith(LOCAL_CALLBACK_PATH)) {
-    const base = path.slice(0, -LOCAL_CALLBACK_PATH.length);
+export function appPathFor(pathname: string): string {
+  if (
+    pathname === LOCAL_CALLBACK_PATH ||
+    pathname.endsWith(LOCAL_CALLBACK_PATH)
+  ) {
+    const base = pathname.slice(0, -LOCAL_CALLBACK_PATH.length);
     return base ? `${base}/` : "/";
   }
-  return path;
+  const shortMatch = pathname.match(SHORT_SHARE_SUFFIX_RE);
+  if (shortMatch && shortMatch.index !== undefined) {
+    const base = pathname.slice(0, shortMatch.index);
+    return base ? `${base}/` : "/";
+  }
+  return pathname || "/";
+}
+
+export function appPath(): string {
+  return appPathFor(window.location.pathname);
 }
 
 interface RedirectLocation {
@@ -96,7 +108,7 @@ export function redirectUriFor(location: RedirectLocation): string {
     return "";
   }
 
-  return `${location.origin}${location.pathname}`;
+  return `${location.origin}${appPathFor(location.pathname)}`;
 }
 
 export function redirectUri(): string {

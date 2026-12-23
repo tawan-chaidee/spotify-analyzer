@@ -194,6 +194,7 @@
         mode = "shared";
         page = "dashboard";
       } catch (error) {
+        clearShareHash();
         page = "connection";
         session.isError = true;
         session.message = `Unable to open shared view: ${
@@ -325,8 +326,9 @@
   }
 
   function ownTaste() {
+    const target = appPath();
     clearShareHash();
-    window.location.assign(appPath());
+    window.location.assign(target);
   }
 </script>
 
