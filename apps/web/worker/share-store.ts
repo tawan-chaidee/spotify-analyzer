@@ -1,7 +1,7 @@
 import type { CompactSnapshot } from "../src/models/share";
 import { expandListeningData } from "../src/services/sharing/snapshot";
 
-export const MAX_SHARE_BODY_BYTES = 48 * 1024;
+export const MAX_SHARE_BODY_BYTES = 128 * 1024;
 export const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const SHARE_ID_RE = /^[A-Za-z0-9_-]{8,16}$/;
 
