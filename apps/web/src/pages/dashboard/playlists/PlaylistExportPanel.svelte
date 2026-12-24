@@ -4,6 +4,7 @@
     PlaylistTrack,
   } from "../../../models/playlist";
   import { CONTENT } from "../../../services/content";
+  import { toUserErrorMessage } from "../../../services/errors";
   import {
     downloadAndCopyExport,
     type ExportFile,
@@ -52,8 +53,7 @@
           : CONTENT.exports.downloadedClipboardUnavailable;
     } catch (error) {
       exportKind = "error";
-      exportStatus =
-        error instanceof Error ? error.message : "Unable to export this file.";
+      exportStatus = toUserErrorMessage(error, "Unable to export this file.");
     } finally {
       exportAction = "";
     }

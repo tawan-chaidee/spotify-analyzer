@@ -18,6 +18,7 @@ import type {
 import { createDashboardModel } from "../../services/dashboard";
 import { loadAllRankings } from "../../services/rankings";
 import { CONTENT } from "../../services/content";
+import { toUserErrorMessage } from "../../services/errors";
 
 const EMPTY_DATA: ListeningData = {
   tracks: {
@@ -176,8 +177,7 @@ export class DashboardController {
   ): void {
     const forbidden =
       error instanceof SpotifyApiError && error.status === 403;
-    const message =
-      error instanceof Error ? error.message : fallback;
+    const message = toUserErrorMessage(error, fallback);
     this.playlistsNeedPermission = forbidden;
     if (tracks) {
       this.playlistTracksError = forbidden
@@ -236,9 +236,7 @@ export class DashboardController {
       this.error =
         error instanceof SpotifyApiError && error.status === 403
           ? forbiddenMessage
-          : error instanceof Error
-            ? error.message
-            : "Unable to load rankings.";
+          : toUserErrorMessage(error, "Unable to load rankings.");
       return false;
     } finally {
       this.loading = false;

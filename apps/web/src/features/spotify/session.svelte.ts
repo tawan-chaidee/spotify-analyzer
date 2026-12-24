@@ -4,6 +4,7 @@ import {
   type LoginStart,
 } from "../../services/auth";
 import { CONTENT } from "../../services/content";
+import { toUserErrorMessage } from "../../services/errors";
 import {
   clearSpotifyApp,
   readSpotifyApp,
@@ -184,7 +185,7 @@ export class SpotifySession {
   fail(error: unknown, fallback: string): void {
     this.busy = false;
     this.isError = true;
-    this.message = error instanceof Error ? error.message : fallback;
+    this.message = toUserErrorMessage(error, fallback);
   }
 
   forbiddenMessage(): string {
