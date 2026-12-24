@@ -35,7 +35,7 @@ export function tokenizeLyrics(plainLyrics: string): string[] {
 
 export function computeGlobalMotifs(
   tracksWithLyrics: Array<{ trackId: string; primaryArtist: string; plainLyrics: string }>,
-  limit = 40,
+  limit = 25,
 ): GlobalMotif[] {
   const termStats = new Map<string, { tracks: Set<string>; artists: Set<string>; count: number }>();
 

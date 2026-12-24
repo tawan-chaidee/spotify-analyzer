@@ -139,6 +139,7 @@ export async function workflowAnalyze(params: {
   sourcesSpec?: string;
   refresh?: boolean;
   concurrency?: number;
+  motifLimit?: number;
   onProgress?: (msg: string) => void;
   onProgressEvent?: (event: CollectorProgressEvent<CacheScope>) => void;
   repo?: MusicRepository;
@@ -180,6 +181,7 @@ export async function workflowAnalyze(params: {
     cachedAlbums,
     cachedArtists,
     patches,
+    motifLimit: params.motifLimit,
   });
 
   const snapshotPath =

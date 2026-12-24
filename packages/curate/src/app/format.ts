@@ -48,7 +48,7 @@ export function formatEnrichHuman(
 export function formatAnalyzeHuman(analysis: AnalysisPack, savedTo?: string): string {
   const { manifest, stats, globalMotifs, orderAnalysis, hierarchy } = analysis;
   const topMotifs = globalMotifs
-    .slice(0, 12)
+    .slice(0, 25)
     .map((m) => `${m.term}(${m.artistCount}a/${m.trackCount}t)`)
     .join(", ");
   const subgenreCounts = new Map<string, number>();
