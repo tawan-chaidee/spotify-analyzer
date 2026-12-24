@@ -11,7 +11,7 @@ Two Spotify apps sharing one TypeScript core: an ad-free listening-insights web 
 | Package | Status | What it does | Docs |
 | :--- | :---: | :--- | :--- |
 | [**`apps/web`**](apps/web) — **Spotify Top Explorer** | **Production** | Ad-free Svelte 5 dashboard for Top 50 history, playlist exports (CSV/JSON), and no-login share links. | [Live App](https://spotify-analyzer.tawan-jhaidee.workers.dev/) · [Web Docs](docs/README.md) |
-| [**`packages/curate`**](packages/curate) — **Spotify Curate** | **Experimental** | AI-agent CLI & [`SKILL.md`](.agents/skills/spotify-curate/SKILL.md) that enriches music context and safely reorders/edits playlists. | [CLI Reference](packages/curate/README.md) · [Architecture](packages/curate/docs/system-architecture.md) |
+| [**`packages/curate`**](packages/curate) — **Music Curator** | **Active** | Local-first AI curation CLI & [`SKILL.md`](.agents/skills/spotify-curate/SKILL.md) for deep analysis and rollback-safe playlist editing. | [CLI Reference](packages/curate/README.md) · [Architecture](packages/curate/docs/system-architecture.md) |
 | [**`packages/core`**](packages/core) — **`@spotify-suite/core`** | **Shared** | Runtime-agnostic Web Crypto PKCE auth & host-pinned Spotify HTTP client (Browser + Node). | [Spotify Integration](docs/spotify-integration.md) |
 
 ---
@@ -46,15 +46,14 @@ Desktop preview shows ranked tracks alongside the one-click CSV/JSON Export pane
 
 ---
 
-## App 2: Spotify Curate (`packages/curate` · *Experimental*)
+## App 2: Music Curator (`packages/curate` / `spotify-curate`)
 
-Agent-first Node.js CLI + portable [`SKILL.md`](.agents/skills/spotify-curate/SKILL.md) for Antigravity, Claude Code, Codex, and Cursor.
+Local-first Node.js CLI + slim [`SKILL.md`](.agents/skills/spotify-curate/SKILL.md) for Antigravity, Claude Code, Codex, and Cursor.
 
-- **`"Analyze my playlist."`** → Lists playlists, enriches lyrics, BPM, loudness, album labels, and tags from 4 APIs, and compiles a compact `AnalysisPack`.
-- **`"Sort my playlist so it flows better."`** → Designs a multi-act arc, runs a **dry-run preview**, backs up the original order, and applies minimal LIS moves only after approval.
-- **`"Create a preview playlist"` / `"Remove track X"`** → Every write previews first and returns a one-line undo (`restore` / `add-tracks`).
+- **Gather Data, Context & Analyze:** Enriches tracks, albums, and artists across 6 public sources (`LRCLIB`, `Deezer`, `iTunes`, `Wikipedia`, `MusicBrainz`, opt-in `Last.fm`), compiles a Medallion `AnalysisPack` (TF-IDF motifs, order diagnostics, hierarchy), and supports scoped `patch` overrides.
+- **Create, Edit & Manipulate Safely:** Reorders via `desiredTrackIds` with audio-aware Before → After `orderDiff`, clones or builds private playlists (`create-playlist`), searches in batch (`search`), edits tracks/metadata, and enforces dry-run `--confirm <token>` gates + pre-write backups + `restore`.
 
-→ Full commands & architecture: [**`packages/curate/README.md`**](packages/curate/README.md) · [**`system-architecture.md`**](packages/curate/docs/system-architecture.md)
+→ Full commands & architecture: [**`packages/curate/README.md`**](packages/curate/README.md) · [**`system-architecture.md`**](packages/curate/docs/system-architecture.md) · [**`data-methodology.md`**](packages/curate/docs/data-methodology.md)
 
 ---
 
@@ -67,7 +66,7 @@ npm install
 npm -w @spotify-suite/web run dev:demo  # Web app offline demo (no Spotify login)
 npm run dev:web                         # Web app live → http://127.0.0.1:8000/
 npm run dev:curate -- --help            # Experimental CLI
-npm run verify                          # Build core + run all 85 unit & integration tests
+npm run verify                          # Build core + run all 92 unit & integration tests
 npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regression tests
 ```
 
@@ -89,9 +88,9 @@ npm -w @spotify-suite/web run test:e2e  # 19 Playwright browser & visual regress
 ```
 
 - **Shared Browser + Node Core (`packages/core`):** Zero-dependency Web Crypto PKCE (S256) and origin-pinned `createSpotifyHttp` (401 refresh retry, 429 backoff).
-- **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors (`LRCLIB`, `iTunes`, `Deezer`, `Wikipedia`), atomic concurrency-safe 30-day cache + patch overlay, Thai/English TF-IDF + chorus extraction.
-- **Non-Destructive Transactional Writes:** LIS + contiguous block moves with Spotify `snapshot_id` locking, pre-write backups, post-write verification, and prompt-injection guardrails.
-- **Hardened CI/CD & Observability:** **104 automated CI tests** (`core` 4, `web` 63 Vitest + 19 Playwright E2E/visual, `curate` 18 unit/E2E) with coverage ratchet floors, live Step Summary reports, `npm audit` gate, SHA-pinned Actions, npm provenance, Dependabot, PR-protected `main`, post-deploy live smoke checks, and Grafana Cloud Synthetic Monitoring + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`).
+- **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors with 429 circuit-breaker, atomic concurrency-safe 30-day cache + scoped patch overlay, Medallion compiler (`ref → silver → gold`), and multi-script TF-IDF + chorus extraction.
+- **Non-Destructive Transactional Writes:** LIS + contiguous block moves with cryptographic `--confirm <token>` gates, Spotify `snapshot_id` locking, audio-aware `orderDiff`, pre-write backups, and post-write verification.
+- **Hardened CI/CD & Observability:** **111 automated CI tests** (`core` 4, `web` 63 Vitest + 19 Playwright E2E/visual, `curate` 25 unit/E2E) with coverage ratchet floors, live Step Summary reports, `npm audit` gate, SHA-pinned Actions, npm provenance, Dependabot, PR-protected `main`, post-deploy live smoke checks, and Grafana Cloud Synthetic Monitoring + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`).
 
 **Privacy & Spotify API:** Both apps use PKCE with a public Client ID (never a Client Secret). Spotify's Web API caps `/me/top/*` at 50 items per range; BYO Client ID avoids shared Development Mode allowlists.
 

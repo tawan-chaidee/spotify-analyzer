@@ -22,45 +22,24 @@
 
 ---
 
-## 2. Architecture: Domain-Agnostic Harness + Concrete Music Domain
+## 2. High-Level Architecture
 
 ```mermaid
-flowchart TD
-  User["User + AI Tool (Antigravity / Claude Code / Codex / Cursor)"]
-  Skill[".agents/skills/spotify-curate/SKILL.md + AGENTS.md"]
-  App["Domain App: src/app/ (Workflows, Citty CLI, Progress, Formatting)"]
-
-  subgraph Domain["Music & Spotify Domain"]
-    Spotify["src/spotify/ (PKCE Auth, API Client, LIS/Block Reorder)"]
-    Collectors["src/collectors/ (LRCLIB, iTunes, Deezer, Wikipedia, Last.fm, MusicBrainz)"]
-    Analyzer["src/analyzer/ (Pure Medallion: ref/ -> silver/ -> gold/ -> compile)"]
-    Storage["src/storage/ (Paths, Snapshots, Backups, MusicRepository)"]
-  end
-
-  subgraph Harness["Reusable Harness Toolkit (src/harness/)"]
-    Http["http.ts (ipv4first, bounded retries, waterfallResult)"]
-    Runner["collector.ts (paced per-host pool, 429 circuit-breaker, progress events)"]
-    Store["store.ts (per-source JSON evidence repo + patch overlay + write locks)"]
-    Cli["cli.ts (auto-JSON envelope, EPIPE guard, exit codes 0-5)"]
-  end
-
-  User --> Skill
-  Skill --> App
-  App --> Spotify
-  App --> Collectors
-  App --> Analyzer
-  App --> Storage
-  Collectors --> Http
-  App --> Runner
-  Storage --> Store
-  App --> Cli
+flowchart LR
+  Agent["User + AI Agent"] --> App["CLI & Workflows\nOrchestration & Safety"]
+  App --> Spotify["Spotify Gateway\nAuth, API & Reorder"]
+  App --> Collectors["External Collectors\nLyrics, Audio & Culture"]
+  App --> Analyzer["Medallion Analyzer\nMotifs, Order & Conflicts"]
+  App --> Storage["Local Store\nCache & Patches"]
+  Collectors --> Runtime["Shared Runtime\nHTTP, Cache & CLI I/O"]
+  Storage --> Runtime
 ```
 
 ### Dependency Rules
 - **`src/harness/`** is domain-agnostic and never imports from `spotify/`, `collectors/`, `analyzer/`, or `app/`.
 - **`src/spotify/`** owns Spotify URLs, PKCE auth, API calls, and LIS + block-range move math.
 - **`src/analyzer/`** is **100% pure** (zero network, zero disk, zero URL construction).
-- **`src/app/`** wires workflows, CLI commands, progress renderers, and confirmation-token enforcement.
+- **`src/app/`** wires workflows, CLI commands, and safety gates.
 
 ---
 
