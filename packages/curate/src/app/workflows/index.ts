@@ -9,6 +9,7 @@ export {
   workflowAuthStatus,
   workflowInspect,
   workflowPlaylists,
+  workflowSearch,
 } from "./discovery.ts";
 export {
   workflowAddTracks,

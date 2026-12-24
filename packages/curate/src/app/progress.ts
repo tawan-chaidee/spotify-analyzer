@@ -1,0 +1,84 @@
+import type { CollectorProgressEvent } from "../harness/collector.ts";
+import type { CacheScope } from "../storage/paths.ts";
+
+export type ProgressMode = "auto" | "bar" | "json" | "none";
+
+export interface ProgressReporter {
+  onEvent: (event: CollectorProgressEvent<CacheScope>) => void;
+  onSummaryLine: (line: string) => void;
+  finish: () => void;
+}
+
+export function createProgressReporter(
+  mode: ProgressMode = "auto",
+  opts: {
+    isTTY?: boolean;
+    noColor?: boolean;
+    write?: (chunk: string) => void;
+  } = {},
+): ProgressReporter {
+  const isTTY = opts.isTTY ?? Boolean(process.stderr.isTTY);
+  const write = opts.write ?? ((chunk: string) => process.stderr.write(chunk));
+  const resolvedMode: Exclude<ProgressMode, "auto"> =
+    mode === "auto" ? (isTTY ? "bar" : "none") : mode;
+
+  if (resolvedMode === "none") {
+    return {
+      onEvent: () => {},
+      onSummaryLine: (line) => {
+        if (mode === "auto") write(`${line}\n`);
+      },
+      finish: () => {},
+    };
+  }
+
+  if (resolvedMode === "json") {
+    return {
+      onEvent: (event) => {
+        write(`${JSON.stringify({ type: "progress", ...event })}\n`);
+      },
+      onSummaryLine: () => {},
+      finish: () => {},
+    };
+  }
+
+  // Interactive live bar on stderr
+  const totals = new Map<string, { completed: number; total: number }>();
+  let lastRenderAt = 0;
+  let rendered = false;
+
+  const render = (force = false, activeCollector?: string) => {
+    const now = Date.now();
+    if (!force && now - lastRenderAt < 80) return;
+    lastRenderAt = now;
+
+    let completedAll = 0;
+    let totalAll = 0;
+    for (const stat of totals.values()) {
+      completedAll += stat.completed;
+      totalAll += stat.total;
+    }
+    const pct = totalAll > 0 ? Math.min(100, Math.round((completedAll / totalAll) * 100)) : 100;
+    const width = 20;
+    const filled = Math.round((pct / 100) * width);
+    const bar = `${"█".repeat(filled)}${"░".repeat(width - filled)}`;
+    const active = activeCollector ? ` · ${activeCollector}` : "";
+    write(`\r\x1b[2KEnriching [${bar}] ${completedAll}/${totalAll} (${pct}%)${active}`);
+    rendered = true;
+  };
+
+  return {
+    onEvent: (event) => {
+      totals.set(event.collector, { completed: event.completed, total: event.total });
+      render(event.phase === "done", `${event.collector} ${event.completed}/${event.total}`);
+    },
+    onSummaryLine: () => {},
+    finish: () => {
+      if (rendered) {
+        render(true);
+        write("\n");
+        rendered = false;
+      }
+    },
+  };
+}

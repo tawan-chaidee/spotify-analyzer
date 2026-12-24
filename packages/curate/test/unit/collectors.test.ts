@@ -4,10 +4,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { normalizeDeezerTrackSignals } from "../../src/collectors/deezer.ts";
-import { cleanTrackTitle } from "../../src/collectors/lrclib.ts";
+import { normalizeLastFmTags } from "../../src/collectors/lastfm.ts";
+import { cleanTrackTitle, isDurationCompatible } from "../../src/collectors/lrclib.ts";
 import { matchesArtistAndTitle } from "../../src/collectors/match.ts";
+import { normalizeMusicBrainzArtist } from "../../src/collectors/musicbrainz.ts";
 import { resolveCollectors } from "../../src/collectors/registry.ts";
-import { normalizeWikipediaPage, selectBestWikipediaPage } from "../../src/collectors/wikipedia.ts";
+import {
+  cleanAlbumTitleForSearch,
+  normalizeWikipediaAlbumPage,
+  normalizeWikipediaPage,
+  selectBestWikipediaAlbumPage,
+  selectBestWikipediaPage,
+  stripHtmlToText,
+} from "../../src/collectors/wikipedia.ts";
 import { spotifyWebUrl } from "../../src/spotify/urls.ts";
 import { createMusicRepository } from "../../src/storage/repository.ts";
 
@@ -53,12 +62,89 @@ test("scores musical Wikipedia candidates above novels and rejects non-musical p
   assert.equal(nonMusical?.confidence, "low");
 });
 
+test("extracts subgenres, cultural tags, origin, and Wikipedia album pages", () => {
+  const artistNorm = normalizeWikipediaPage("girl in red", {
+    title: "girl in red",
+    description: "Norwegian singer-songwriter and record producer",
+    extract: "Marie Ulven Ringheim, known as girl in red, is a Norwegian queer bedroom pop singer.",
+    categories: [
+      "Category:LGBTQ musicians from Norway",
+      "Category:Bedroom pop musicians",
+      "Category:Musicians from Horten",
+    ],
+    pageprops: { wikibase_item: "Q65031161" },
+  });
+  assert.equal(artistNorm?.confidence, "medium-high");
+  assert.ok(artistNorm?.data.subgenres?.includes("bedroom-pop"));
+  assert.ok(artistNorm?.data.culturalTags?.includes("LGBTQ musicians from Norway"));
+  assert.equal(artistNorm?.data.origin, "Horten");
+
+  assert.equal(cleanAlbumTitleForSearch("OK Computer (2017 Remaster)"), "OK Computer");
+  const bestAlbum = selectBestWikipediaAlbumPage("OK Computer", "Radiohead", [
+    {
+      title: "OK Computer (film)",
+      description: "2021 Indian television series",
+      extract: "A sci-fi comedy series.",
+    },
+    {
+      title: "OK Computer",
+      description: "1997 studio album by Radiohead",
+      extract:
+        "OK Computer is the third studio album by the English rock band Radiohead, exploring themes of alienation and consumerism.",
+      categories: ["Category:Alternative rock albums", "Category:Concept albums"],
+    },
+  ]);
+  assert.equal(bestAlbum?.title, "OK Computer");
+  const albumNorm = normalizeWikipediaAlbumPage("OK Computer", "Radiohead", bestAlbum);
+  assert.equal(albumNorm?.confidence, "medium-high");
+  assert.ok(albumNorm?.data.culturalTags?.includes("Concept"));
+  assert.equal(
+    stripHtmlToText("<p>Explores <b>alienation</b> &amp; dread<sup class='ref'>[1]</sup>.</p>"),
+    "Explores alienation & dread.",
+  );
+});
+
+test("normalizes Last.fm & MusicBrainz folksonomy tags and guards LRCLIB duration", () => {
+  assert.deepEqual(
+    normalizeLastFmTags([
+      { name: "Seen Live", count: 100 },
+      { name: "Queer", count: 80 },
+      { name: "bedroom pop", count: 65 },
+      { name: "too-low", count: 5 },
+    ]),
+    ["queer", "bedroom pop"],
+  );
+
+  const mb = normalizeMusicBrainzArtist("girl in red", [
+    {
+      name: "girl in red",
+      score: 100,
+      "begin-area": { name: "Horten" },
+      tags: [
+        { name: "bedroom pop", count: 5 },
+        { name: "queer", count: 3 },
+      ],
+    },
+  ]);
+  assert.equal(mb?.data.origin, "Horten");
+  assert.deepEqual(mb?.data.folksonomy, ["bedroom pop", "queer"]);
+
+  assert.equal(isDurationCompatible(120_000, 125), true);
+  assert.equal(isDurationCompatible(120_000, 240), false);
+  assert.equal(isDurationCompatible(0, 240), true);
+});
+
 test("resolves collector aliases and rejects unknown collectors", () => {
-  assert.equal(resolveCollectors("all").length, 6);
+  assert.equal(resolveCollectors("all").length, 9);
   assert.deepEqual(
     resolveCollectors("tracks").map((c) => c.id),
     ["lrclib", "itunes-track", "deezer-track"],
   );
+  assert.deepEqual(
+    resolveCollectors("albums").map((c) => c.id),
+    ["itunes-album", "deezer-album", "wikipedia-album"],
+  );
+  assert.ok(resolveCollectors("culture").some((c) => c.id === "musicbrainz-artist"));
   assert.throws(() => resolveCollectors("nonexistent"), /Unknown collector/);
 });
 

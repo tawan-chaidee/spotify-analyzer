@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compilePlaylistAnalysis } from "../../src/analyzer/compile.ts";
-import { extractLyricArc } from "../../src/analyzer/lyrics.ts";
-import { computePlaylistMotifs } from "../../src/analyzer/motifs.ts";
+import { extractLyricArc } from "../../src/analyzer/gold/lyrics.ts";
+import { computeGlobalMotifs, computePlaylistMotifs } from "../../src/analyzer/gold/motifs.ts";
+import { ALL_STOPWORD_LISTS, MOTIF_STOPWORDS } from "../../src/analyzer/ref/stopwords.ts";
+import {
+  extractSubgenres,
+  LABEL_SCENE_HINTS,
+  SCENE_RULES,
+  SUBGENRE_RULES,
+} from "../../src/analyzer/ref/taxonomy.ts";
+import { createProgressReporter } from "../../src/app/progress.ts";
 import { PlaylistDocumentSchema } from "../../src/schemas.ts";
 
 test("extracts opening, chorus, and closing lyric arcs while stripping fillers", () => {
@@ -45,6 +53,75 @@ test("extracts playlist-distinctive motif keywords via TF-IDF", () => {
   assert.ok(motifs.get("t-2")?.includes("goodbye"));
   assert.ok(motifs.get("t-3")?.includes("fire"));
   assert.ok(!motifs.get("t-1")?.includes("เธอ"));
+});
+
+test("extracts global motifs weighted by artist spread while filtering contractions and light verbs", () => {
+  const global = computeGlobalMotifs([
+    {
+      trackId: "t-1",
+      primaryArtist: "Nine Inch Nails",
+      plainLyrics: "I'd going got serve bridge bridge pain pain",
+    },
+    {
+      trackId: "t-2",
+      primaryArtist: "Nirvana",
+      plainLyrics: "You'd going serve bridge bridge away",
+    },
+    {
+      trackId: "t-3",
+      primaryArtist: "Mazzy Star",
+      plainLyrics: "It's going down bridge goodbye",
+    },
+    {
+      trackId: "t-4",
+      primaryArtist: "Radiohead",
+      plainLyrics: "What's going paranoid paranoid paranoid paranoid",
+    },
+  ]);
+
+  assert.equal(global[0]?.term, "bridge");
+  assert.equal(global[0]?.artistCount, 3);
+  assert.equal(global[0]?.trackCount, 3);
+  assert.ok(global.some((m) => m.term === "serve" && m.artistCount === 2));
+  // Contractions and light verbs filtered out
+  assert.ok(
+    !global.some((m) => ["going", "got", "i'd", "you'd", "it's", "what's"].includes(m.term)),
+  );
+});
+
+test("reference tables satisfy invariants and avoid false-positive traps", () => {
+  // 1. Stopwords: lowercase, trimmed, non-empty, no intra-list duplicates, no emotional verbs stripped
+  for (const [listName, words] of Object.entries(ALL_STOPWORD_LISTS)) {
+    const seen = new Set<string>();
+    for (const word of words) {
+      assert.equal(
+        word,
+        word.trim().toLowerCase(),
+        `${listName} contains non-normalized "${word}"`,
+      );
+      assert.ok(word.length > 0, `${listName} contains empty string`);
+      assert.equal(seen.has(word), false, `${listName} contains duplicate "${word}"`);
+      seen.add(word);
+    }
+  }
+  for (const imageryVerb of ["falling", "screaming", "serve", "sleep", "dream", "burn", "drown"]) {
+    assert.equal(
+      MOTIF_STOPWORDS.has(imageryVerb),
+      false,
+      `Imagery verb "${imageryVerb}" should not be in MOTIF_STOPWORDS`,
+    );
+  }
+
+  // 2. Pattern rules: no stateful /g flag on any regex
+  for (const ruleTable of [SCENE_RULES, LABEL_SCENE_HINTS, SUBGENRE_RULES]) {
+    for (const [pattern, label] of ruleTable) {
+      assert.equal(pattern.global, false, `Rule "${label}" must not use stateful /g flag`);
+      assert.ok(label.length > 0);
+    }
+  }
+
+  // 3. False-positive guard: "emotional" must not match "emo"
+  assert.deepEqual(extractSubgenres([], "An emotional pop ballad"), []);
 });
 
 test("compiles AnalysisPack with survivorship rules, conflict detection, auto-patching, and manual patches", () => {
@@ -210,6 +287,13 @@ test("compiles AnalysisPack with survivorship rules, conflict detection, auto-pa
   assert.deepEqual(analysis.items[2].tags.patch, ["thai-pop"]);
   assert.equal(analysis.items[2].audio?.intensity, "soft");
 
+  // Verify new hierarchy, orderAnalysis, globalMotifs, and artist/album cultural enrichment fields
+  assert.equal(analysis.hierarchy.length, 3);
+  assert.equal(analysis.orderAnalysis.clumpingRatio, 0);
+  assert.equal(analysis.orderAnalysis.artistBlocks.length, 0);
+  assert.equal(analysis.orderAnalysis.intensityJumps.length, 0);
+  assert.ok(Array.isArray(analysis.globalMotifs));
+
   // Applying a manual/LLM patch on t-2 resolves the tag conflict
   const patchedAnalysis = compilePlaylistAnalysis(playlist, {
     cachedAlbums: {
@@ -246,4 +330,62 @@ test("compiles AnalysisPack with survivorship rules, conflict detection, auto-pa
     patchedAnalysis.conflicts.some((c) => c.trackId === "t-2" && c.kind === "tag-conflict"),
     false,
   );
+});
+
+test("streams NDJSON progress events in json mode and applies artist-scoped cultural patches", () => {
+  const chunks: string[] = [];
+  const reporter = createProgressReporter("json", { write: (c) => chunks.push(c) });
+  reporter.onEvent({
+    phase: "item",
+    collector: "lrclib",
+    scope: "tracks",
+    completed: 1,
+    total: 2,
+    hits: 1,
+    cached: 0,
+    errors: 0,
+    skipped: 0,
+    currentItem: "Song A",
+    elapsedMs: 42,
+  });
+  reporter.finish();
+  assert.equal(chunks.length, 1);
+  const parsed = JSON.parse(chunks[0]);
+  assert.equal(parsed.type, "progress");
+  assert.equal(parsed.collector, "lrclib");
+  assert.equal(parsed.completed, 1);
+
+  const playlist = PlaylistDocumentSchema.parse({
+    schemaVersion: 1,
+    playlist: { id: "pl-c", name: "Culture Test", snapshotId: "snap-c" },
+    items: [
+      {
+        position: 0,
+        trackId: "t-1",
+        name: "we fell in love in october",
+        artistIds: ["art-gir"],
+        artistNames: ["girl in red"],
+        albumId: "alb-1",
+        albumName: "chapter 1",
+        releaseDate: "2018-11-21",
+      },
+    ],
+  });
+
+  const analysis = compilePlaylistAnalysis(playlist, {
+    patches: {
+      "artist:art-gir": {
+        trackId: "art-gir",
+        scope: "artist",
+        tags: ["indie", "pop"],
+        culturalTags: ["queer-anthem"],
+        summary: "Bedroom pop sapphic staple",
+        source: "user",
+        reason: "Cultural context",
+        updatedAt: "2026-12-23T00:00:00.000Z",
+      },
+    },
+  });
+  assert.deepEqual(analysis.artists["art-gir"]?.culturalTags, ["queer-anthem"]);
+  assert.equal(analysis.artists["art-gir"]?.description, "Bedroom pop sapphic staple");
 });

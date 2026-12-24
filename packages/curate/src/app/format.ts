@@ -46,7 +46,11 @@ export function formatEnrichHuman(
 }
 
 export function formatAnalyzeHuman(analysis: AnalysisPack, savedTo?: string): string {
-  const { manifest, stats } = analysis;
+  const { manifest, stats, globalMotifs, orderAnalysis } = analysis;
+  const topMotifs = globalMotifs
+    .slice(0, 12)
+    .map((m) => `${m.term}(${m.artistCount}a/${m.trackCount}t)`)
+    .join(", ");
   const lines = [
     `Playlist: ${analysis.playlist.name} (${manifest.totalTracks} tracks)`,
     `Artists: ${stats.uniquePrimaryArtists} primary, ${stats.uniqueCreditedArtists} credited`,
@@ -60,6 +64,8 @@ export function formatAnalyzeHuman(analysis: AnalysisPack, savedTo?: string): st
         .join(", ") || "none"
     } (${manifest.taggedTracks}/${manifest.totalTracks} tracks, ${manifest.patchedTracks} patched)`,
     `Lyrics: ${manifest.lyricsTracks}/${manifest.totalTracks} tracks (summaries: ${manifest.summarizedTracks}/${manifest.totalTracks})`,
+    ...(topMotifs ? [`Global motifs: ${topMotifs}`] : []),
+    `Order: ${Math.round(orderAnalysis.clumpingRatio * 100)}% same-artist transitions (${orderAnalysis.artistBlocks.length} artist blocks, ${orderAnalysis.intensityJumps.length} intensity jumps, ${orderAnalysis.albumOrderStreaks.length} album streaks)`,
     `Audio: BPM ${manifest.bpmCount}/${manifest.totalTracks}, intensity ${manifest.intensityCount}/${manifest.totalTracks}`,
     `Conflicts: ${manifest.unresolvedConflicts} unresolved (${analysis.conflicts.length - manifest.unresolvedConflicts} auto-patched)`,
   ];

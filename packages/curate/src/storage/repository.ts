@@ -116,6 +116,7 @@ export function createMusicRepository(): MusicRepository {
       const parsed = TrackPatchSchema.safeParse(raw);
       return parsed.success ? parsed.data : null;
     },
-    getPatchKey: (patch) => patch.trackId,
+    getPatchKey: (patch) =>
+      patch.scope && patch.scope !== "track" ? `${patch.scope}:${patch.trackId}` : patch.trackId,
   });
 }

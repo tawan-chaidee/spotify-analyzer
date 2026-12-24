@@ -6,8 +6,9 @@ import {
   workflowAuthStatus,
   workflowInspect,
   workflowPlaylists,
+  workflowSearch,
 } from "../workflows/index.ts";
-import { commonOutputArgs, executeAction, parseIntFlag } from "./shared.ts";
+import { commonOutputArgs, executeAction, parseEnumFlag, parseIntFlag } from "./shared.ts";
 
 export const authCommand = defineCommand({
   meta: { name: "auth", description: "Manage Spotify PKCE authentication" },
@@ -103,6 +104,52 @@ export const inspectCommand = defineCommand({
         limit: parseIntFlag(args.limit, "--limit", { min: 1 }),
       });
       emitSuccess(args, res, () => formatInspectHuman(res.playlist, res.savedTo));
+    });
+  },
+});
+
+export const searchCommand = defineCommand({
+  meta: {
+    name: "search",
+    description: "Search Spotify catalog for verified track, album, or artist IDs",
+  },
+  args: {
+    ...commonOutputArgs,
+    query: {
+      type: "positional",
+      required: true,
+      description: 'Search query (e.g. "No Surprises Radiohead")',
+    },
+    type: {
+      type: "string",
+      description: "Result type: track | album | artist (default: track)",
+    },
+    limit: { type: "string", description: "Max results (default: 5, max: 25)" },
+  },
+  async run({ args }) {
+    await executeAction(args, undefined, async () => {
+      const type = parseEnumFlag(
+        args.type,
+        "--type",
+        ["track", "album", "artist"] as const,
+        "track",
+      );
+      const res = await workflowSearch({
+        query: String(args.query),
+        type,
+        limit: parseIntFlag(args.limit, "--limit", { min: 1, max: 25 }),
+      });
+      emitSuccess(args, res, () => {
+        if (res.results.length === 0) return `No ${res.type} results for "${res.query}".`;
+        return [
+          `Search ${res.type}s for "${res.query}" (${res.results.length}):`,
+          ...res.results.map((r, i) => {
+            const by = r.artists?.length ? ` — ${r.artists.join(", ")}` : "";
+            const alb = r.album ? ` (${r.album})` : "";
+            return `${String(i + 1).padStart(2, " ")}. ${r.name}${by}${alb} — ${r.id}`;
+          }),
+        ].join("\n");
+      });
     });
   },
 });
