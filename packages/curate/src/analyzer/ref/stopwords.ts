@@ -60,6 +60,27 @@ export const LYRIC_COLLOQUIAL_FILLERS: readonly string[] = [
   "bout",
   "anyway",
   "anyways",
+  // High-DF function words & generic verbs omitted by `stopword`'s 108-word English list
+  "just",
+  "when",
+  "not",
+  "will",
+  "one",
+  "back",
+  "off",
+  "every",
+  "everything",
+  "something",
+  "little",
+  "want",
+  "know",
+  "see",
+  "tell",
+  "told",
+  "feel",
+  "say",
+  "look",
+  "made",
 ];
 
 export const DEFAULT_STOPWORD_LANGS = [
