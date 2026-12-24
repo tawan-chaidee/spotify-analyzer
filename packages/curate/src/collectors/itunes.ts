@@ -55,6 +55,7 @@ export const itunesTrackCollector = defineCollector<PlaylistItem, TrackSignals, 
   provides: ["genre", "releaseDate"],
   rateLimitMs: 250,
   keyOf: (track) => track.trackId,
+  labelOf: (track) => track.name,
   async fetch(track) {
     const artist = track.artists[0] || "";
     if (!artist || !track.name) {
@@ -83,6 +84,7 @@ export const itunesAlbumCollector = defineCollector<AlbumEntity, AlbumSignals, C
   provides: ["genre", "totalTracks", "copyright", "releaseDate", "appleMusicUrl"],
   rateLimitMs: 250,
   keyOf: (album) => album.id,
+  labelOf: (album) => album.name,
   async fetch(album) {
     const res = await searchAndPick<ItunesAlbumHit>(
       `${album.artist || ""} ${album.name || ""}`.trim(),

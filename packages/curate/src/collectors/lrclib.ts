@@ -13,9 +13,29 @@ const api = createApiClient("https://lrclib.net/api", {
   userAgent: MUSIC_USER_AGENT,
 });
 
+const DURATION_TOLERANCE_SEC = 20;
+
+interface LrclibCandidate {
+  plainLyrics?: string;
+  duration?: number;
+}
+
+export function isDurationCompatible(
+  expectedDurationMs: number | undefined,
+  candidateDurationSec: number | undefined,
+): boolean {
+  if (!expectedDurationMs || expectedDurationMs <= 0) return true;
+  if (typeof candidateDurationSec !== "number" || !Number.isFinite(candidateDurationSec)) {
+    return true;
+  }
+  const expectedSec = expectedDurationMs / 1000;
+  return Math.abs(expectedSec - candidateDurationSec) <= DURATION_TOLERANCE_SEC;
+}
+
 export async function lookupLrclibLyrics(
   artistName: string,
   trackName: string,
+  durationMs?: number,
 ): Promise<Result<string, FetchError>> {
   if (!artistName || !trackName) {
     return err({ kind: "not_found", message: "Missing artist or track name" });
@@ -27,21 +47,28 @@ export async function lookupLrclibLyrics(
     const query = { artist_name: artistName, track_name: title };
     return [
       async (): Promise<Result<string, FetchError>> => {
-        const res = await api.get<{ plainLyrics?: string }>("/get", query);
+        const res = await api.get<LrclibCandidate>("/get", query);
         if (!res.ok) return res;
-        return res.value.plainLyrics
-          ? ok(res.value.plainLyrics)
-          : err({ kind: "not_found", message: "No plainLyrics on exact match" });
+        if (!res.value.plainLyrics) {
+          return err({ kind: "not_found", message: "No plainLyrics on exact match" });
+        }
+        if (!isDurationCompatible(durationMs, res.value.duration)) {
+          return err({ kind: "not_found", message: "LRCLIB duration mismatch (possible medley)" });
+        }
+        return ok(res.value.plainLyrics);
       },
       async (): Promise<Result<string, FetchError>> => {
-        const res = await api.get<Array<{ plainLyrics?: string }>>("/search", query);
+        const res = await api.get<LrclibCandidate[]>("/search", query);
         if (!res.ok) return res;
-        const hit = Array.isArray(res.value)
-          ? res.value.find((item) => Boolean(item?.plainLyrics))
-          : null;
+        const candidates = Array.isArray(res.value)
+          ? res.value.filter((item) => Boolean(item?.plainLyrics))
+          : [];
+        const hit =
+          candidates.find((item) => isDurationCompatible(durationMs, item.duration)) ||
+          (!durationMs ? candidates[0] : null);
         return hit?.plainLyrics
           ? ok(hit.plainLyrics)
-          : err({ kind: "not_found", message: "No plainLyrics in search results" });
+          : err({ kind: "not_found", message: "No compatible plainLyrics in search results" });
       },
     ];
   });
@@ -56,8 +83,9 @@ export const lrclibCollector = defineCollector<PlaylistItem, TrackSignals, Cache
   provides: ["plainLyrics"],
   rateLimitMs: 100,
   keyOf: (track) => track.trackId,
+  labelOf: (track) => track.name,
   async fetch(track) {
-    const res = await lookupLrclibLyrics(track.artists[0] || "", track.name);
+    const res = await lookupLrclibLyrics(track.artists[0] || "", track.name, track.durationMs);
     if (!res.ok) return res;
     return ok({ confidence: "high", data: { plainLyrics: res.value } });
   },

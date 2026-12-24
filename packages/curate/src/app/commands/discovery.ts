@@ -6,8 +6,9 @@ import {
   workflowAuthStatus,
   workflowInspect,
   workflowPlaylists,
+  workflowSearch,
 } from "../workflows/index.ts";
-import { commonOutputArgs, executeAction, parseIntFlag } from "./shared.ts";
+import { commonOutputArgs, executeAction, parseEnumFlag, parseIntFlag } from "./shared.ts";
 
 export const authCommand = defineCommand({
   meta: { name: "auth", description: "Manage Spotify PKCE authentication" },
@@ -65,7 +66,11 @@ export const playlistsCommand = defineCommand({
   },
   args: {
     ...commonOutputArgs,
-    limit: { type: "string", description: "Max playlists to return (default: 50, max: 200)" },
+    limit: {
+      type: "string",
+      alias: "l",
+      description: "Max playlists to return (default: 50, max: 200)",
+    },
   },
   async run({ args }) {
     await executeAction(args, undefined, async () => {
@@ -89,9 +94,9 @@ export const inspectCommand = defineCommand({
       required: true,
       description: "Playlist ID, playlist:<ID>, top:4w|6m|1y, liked, or demo",
     },
-    source: { type: "string", description: "Read from local snapshot JSON file" },
-    output: { type: "string", description: "Write normalized snapshot JSON to file" },
-    limit: { type: "string", description: "Max tracks for top/liked targets" },
+    source: { type: "string", alias: "s", description: "Read from local snapshot JSON file" },
+    output: { type: "string", alias: "o", description: "Write normalized snapshot JSON to file" },
+    limit: { type: "string", alias: "l", description: "Max tracks for top/liked targets" },
   },
   async run({ args }) {
     const target = String(args.target);
@@ -103,6 +108,52 @@ export const inspectCommand = defineCommand({
         limit: parseIntFlag(args.limit, "--limit", { min: 1 }),
       });
       emitSuccess(args, res, () => formatInspectHuman(res.playlist, res.savedTo));
+    });
+  },
+});
+
+export const searchCommand = defineCommand({
+  meta: {
+    name: "search",
+    description: "Search Spotify catalog for verified track, album, or artist IDs",
+  },
+  args: {
+    ...commonOutputArgs,
+    query: {
+      type: "positional",
+      required: true,
+      description: 'Search query (e.g. "No Surprises Radiohead")',
+    },
+    type: {
+      type: "string",
+      description: "Result type: track | album | artist (default: track)",
+    },
+    limit: { type: "string", alias: "l", description: "Max results (default: 5, max: 25)" },
+  },
+  async run({ args }) {
+    await executeAction(args, undefined, async () => {
+      const type = parseEnumFlag(
+        args.type,
+        "--type",
+        ["track", "album", "artist"] as const,
+        "track",
+      );
+      const res = await workflowSearch({
+        query: String(args.query),
+        type,
+        limit: parseIntFlag(args.limit, "--limit", { min: 1, max: 25 }),
+      });
+      emitSuccess(args, res, () => {
+        if (res.results.length === 0) return `No ${res.type} results for "${res.query}".`;
+        return [
+          `Search ${res.type}s for "${res.query}" (${res.results.length}):`,
+          ...res.results.map((r, i) => {
+            const by = r.artists?.length ? ` — ${r.artists.join(", ")}` : "";
+            const alb = r.album ? ` (${r.album})` : "";
+            return `${String(i + 1).padStart(2, " ")}. ${r.name}${by}${alb} — ${r.id}`;
+          }),
+        ].join("\n");
+      });
     });
   },
 });

@@ -46,7 +46,27 @@ export function formatEnrichHuman(
 }
 
 export function formatAnalyzeHuman(analysis: AnalysisPack, savedTo?: string): string {
-  const { manifest, stats } = analysis;
+  const { manifest, stats, globalMotifs, orderAnalysis, hierarchy } = analysis;
+  const topMotifs = globalMotifs
+    .slice(0, 12)
+    .map((m) => `${m.term}(${m.artistCount}a/${m.trackCount}t)`)
+    .join(", ");
+  const subgenreCounts = new Map<string, number>();
+  for (const artist of hierarchy) {
+    for (const sub of artist.subgenres || []) {
+      subgenreCounts.set(sub, (subgenreCounts.get(sub) || 0) + artist.trackCount);
+    }
+  }
+  const topSubgenres = [...subgenreCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([s, c]) => `${s}=${c}`)
+    .join(", ");
+  const blockSummary = orderAnalysis.artistBlocks
+    .slice(0, 5)
+    .map((b) => `${b.artist}(#${b.startPosition + 1}-#${b.endPosition + 1})`)
+    .join(", ");
+
   const lines = [
     `Playlist: ${analysis.playlist.name} (${manifest.totalTracks} tracks)`,
     `Artists: ${stats.uniquePrimaryArtists} primary, ${stats.uniqueCreditedArtists} credited`,
@@ -59,11 +79,42 @@ export function formatAnalyzeHuman(analysis: AnalysisPack, savedTo?: string): st
         .map(([t, c]) => `${t}=${c}`)
         .join(", ") || "none"
     } (${manifest.taggedTracks}/${manifest.totalTracks} tracks, ${manifest.patchedTracks} patched)`,
+    ...(topSubgenres ? [`Subgenres: ${topSubgenres}`] : []),
     `Lyrics: ${manifest.lyricsTracks}/${manifest.totalTracks} tracks (summaries: ${manifest.summarizedTracks}/${manifest.totalTracks})`,
+    ...(topMotifs ? [`Global motifs: ${topMotifs}`] : []),
+    `Order: ${Math.round(orderAnalysis.clumpingRatio * 100)}% same-artist transitions (${orderAnalysis.artistBlocks.length} artist blocks, ${orderAnalysis.intensityJumps.length} intensity jumps, ${orderAnalysis.bpmJumps.length} BPM jumps, ${orderAnalysis.albumOrderStreaks.length} album streaks)`,
+    ...(blockSummary ? [`Artist blocks: ${blockSummary}`] : []),
     `Audio: BPM ${manifest.bpmCount}/${manifest.totalTracks}, intensity ${manifest.intensityCount}/${manifest.totalTracks}`,
     `Conflicts: ${manifest.unresolvedConflicts} unresolved (${analysis.conflicts.length - manifest.unresolvedConflicts} auto-patched)`,
   ];
   if (savedTo) lines.push(`Wrote ${savedTo}`);
+  return lines.join("\n");
+}
+
+export function formatHierarchyHuman(analysis: AnalysisPack, savedTo?: string): string {
+  const lines: string[] = [
+    `Playlist: ${analysis.playlist.name} (${analysis.manifest.totalTracks} tracks · ${analysis.hierarchy.length} artists)`,
+    "",
+  ];
+  for (const artist of analysis.hierarchy) {
+    const meta = [
+      artist.origin ? artist.origin : "",
+      artist.subgenres?.length ? artist.subgenres.join(", ") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    lines.push(`${artist.name} (${artist.trackCount}t)${meta ? ` — ${meta}` : ""}`);
+    for (const album of artist.albums) {
+      const year = album.year ? ` (${album.year})` : "";
+      lines.push(`  • ${album.name}${year} [${album.trackCount}t]`);
+      for (const track of album.tracks) {
+        const bpm = track.audio?.bpm ? `, ${Math.round(track.audio.bpm)} BPM` : "";
+        const intensity = track.audio?.intensity ? `, ${track.audio.intensity}` : "";
+        lines.push(`      #${track.position + 1} ${track.name}${bpm}${intensity}`);
+      }
+    }
+  }
+  if (savedTo) lines.push("", `Wrote ${savedTo}`);
   return lines.join("\n");
 }
 

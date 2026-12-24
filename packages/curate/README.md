@@ -25,7 +25,7 @@ User prompt (natural language)
 
 All credentials, caching, enrichment math, and mutation guards live in deterministic TypeScript; the LLM only spends tokens on conversation and subjective curation.
 
-See [`docs/system-architecture.md`](docs/system-architecture.md) for the architecture and [`docs/findings-and-challenges.md`](docs/findings-and-challenges.md) for research notes.
+See [`docs/system-architecture.md`](docs/system-architecture.md) for the architecture and [`docs/data-methodology.md`](docs/data-methodology.md) for the multi-source taxonomy & survivorship methodology.
 
 ---
 

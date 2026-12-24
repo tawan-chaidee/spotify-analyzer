@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 
 import { setDefaultResultOrder } from "node:dns";
+import { createRequire } from "node:module";
 import { defineCommand, runMain } from "citty";
 import { installEpipeGuard } from "../harness/cli.ts";
 import { analyzeCommand, cacheCommand, enrichCommand, patchCommand } from "./commands/curation.ts";
-import { authCommand, inspectCommand, playlistsCommand } from "./commands/discovery.ts";
+import {
+  authCommand,
+  inspectCommand,
+  playlistsCommand,
+  searchCommand,
+} from "./commands/discovery.ts";
 import {
   addTracksCommand,
   createPlaylistCommand,
@@ -17,16 +23,20 @@ import {
 setDefaultResultOrder("ipv4first");
 installEpipeGuard();
 
+const require = createRequire(import.meta.url);
+const pkg = require("../../package.json") as { version?: string };
+
 const main = defineCommand({
   meta: {
     name: "spotify-curate",
-    version: "0.2.0",
+    version: pkg.version || "0.2.0",
     description:
       "Agent-first CLI and deterministic context harness for AI-assisted Spotify playlist curation.",
   },
   subCommands: {
     auth: authCommand,
     playlists: playlistsCommand,
+    search: searchCommand,
     inspect: inspectCommand,
     enrich: enrichCommand,
     cache: cacheCommand,

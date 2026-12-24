@@ -1,8 +1,10 @@
 import { deezerAlbumCollector, deezerTrackCollector } from "./deezer.ts";
 import { itunesAlbumCollector, itunesTrackCollector } from "./itunes.ts";
+import { lastfmArtistCollector, lastfmTrackCollector } from "./lastfm.ts";
 import { lrclibCollector } from "./lrclib.ts";
+import { musicbrainzArtistCollector } from "./musicbrainz.ts";
 import type { AnyMusicCollector } from "./types.ts";
-import { wikipediaArtistCollector } from "./wikipedia.ts";
+import { wikipediaAlbumCollector, wikipediaArtistCollector } from "./wikipedia.ts";
 
 export const ALL_COLLECTORS: ReadonlyArray<AnyMusicCollector> = [
   lrclibCollector,
@@ -10,16 +12,36 @@ export const ALL_COLLECTORS: ReadonlyArray<AnyMusicCollector> = [
   deezerTrackCollector,
   itunesAlbumCollector,
   deezerAlbumCollector,
+  wikipediaAlbumCollector,
   wikipediaArtistCollector,
+  lastfmArtistCollector,
+  lastfmTrackCollector,
+  musicbrainzArtistCollector,
+];
+
+const DEFAULT_ALL_IDS = [
+  "lrclib",
+  "itunes-track",
+  "deezer-track",
+  "itunes-album",
+  "deezer-album",
+  "wikipedia-album",
+  "wikipedia",
+  "lastfm-artist",
+  "lastfm-track",
 ];
 
 const ALIAS_GROUPS: Record<string, string[]> = {
-  all: ALL_COLLECTORS.map((c) => c.id),
+  all: DEFAULT_ALL_IDS,
   tracks: ["lrclib", "itunes-track", "deezer-track"],
-  albums: ["itunes-album", "deezer-album"],
+  albums: ["itunes-album", "deezer-album", "wikipedia-album"],
   artists: ["wikipedia"],
   itunes: ["itunes-track", "itunes-album"],
   deezer: ["deezer-track", "deezer-album"],
+  wikipedia: ["wikipedia", "wikipedia-album"],
+  lastfm: ["lastfm-artist", "lastfm-track"],
+  musicbrainz: ["musicbrainz-artist"],
+  culture: ["wikipedia", "wikipedia-album", "lastfm-artist", "lastfm-track", "musicbrainz-artist"],
 };
 
 export function resolveCollectors(spec = "all"): AnyMusicCollector[] {

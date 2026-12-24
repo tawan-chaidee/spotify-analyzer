@@ -3,6 +3,7 @@ import { resolveCollectors } from "../../collectors/registry.ts";
 import type { AlbumEntity, ArtistEntity } from "../../collectors/types.ts";
 import {
   type Collector,
+  type CollectorProgressEvent,
   type CollectorRunSummary,
   type CollectorTask,
   runCollectorsParallelByHost,
@@ -55,12 +56,15 @@ function extractArtistEntities(playlist: PlaylistDocument): ArtistEntity[] {
 export async function workflowEnrich(params: {
   target: string;
   sourcePath?: string;
+  playlist?: PlaylistDocument;
   sourcesSpec?: string;
   limit?: number;
   budget?: number;
+  concurrency?: number;
   refresh?: boolean;
   repo?: MusicRepository;
   onProgress?: (msg: string) => void;
+  onProgressEvent?: (event: CollectorProgressEvent<CacheScope>) => void;
 }): Promise<{
   playlistId: string;
   totalRequests: number;
@@ -68,7 +72,7 @@ export async function workflowEnrich(params: {
   nextActions: string[];
 }> {
   const repo = params.repo ?? createMusicRepository();
-  const playlist = await resolveTarget(params.target, params.sourcePath);
+  const playlist = params.playlist ?? (await resolveTarget(params.target, params.sourcePath));
   const collectors = resolveCollectors(params.sourcesSpec || "all");
   const limit = params.limit && params.limit > 0 ? params.limit : Infinity;
   const budget = params.budget !== undefined && params.budget >= 0 ? params.budget : Infinity;
@@ -98,7 +102,9 @@ export async function workflowEnrich(params: {
     tasks,
     budget,
     refresh: Boolean(params.refresh),
+    concurrency: params.concurrency,
     onProgress: params.onProgress,
+    onProgressEvent: params.onProgressEvent,
   });
 
   const sourceFlag = params.sourcePath ? ` --source ${params.sourcePath}` : "";
@@ -122,6 +128,12 @@ export async function workflowAnalyze(params: {
   target: string;
   sourcePath?: string;
   outputPath?: string;
+  enrich?: boolean;
+  sourcesSpec?: string;
+  refresh?: boolean;
+  concurrency?: number;
+  onProgress?: (msg: string) => void;
+  onProgressEvent?: (event: CollectorProgressEvent<CacheScope>) => void;
   repo?: MusicRepository;
 }): Promise<{
   analysis: AnalysisPack;
@@ -130,6 +142,19 @@ export async function workflowAnalyze(params: {
 }> {
   const repo = params.repo ?? createMusicRepository();
   const playlist = await resolveTarget(params.target, params.sourcePath);
+  if (params.enrich) {
+    await workflowEnrich({
+      target: params.target,
+      sourcePath: params.sourcePath,
+      playlist,
+      sourcesSpec: params.sourcesSpec,
+      refresh: params.refresh,
+      concurrency: params.concurrency,
+      repo,
+      onProgress: params.onProgress,
+      onProgressEvent: params.onProgressEvent,
+    });
+  }
   const trackIds = playlist.items.map((i) => i.trackId).filter(Boolean);
   const albumIds = playlist.items.map((i) => i.albumId).filter(Boolean);
   const artistIds = playlist.items.flatMap((i) => i.artistIds).filter(Boolean);
@@ -164,7 +189,9 @@ export async function workflowAnalyze(params: {
 
 export async function workflowPatch(params: {
   trackId: string;
+  scope?: "track" | "artist" | "album";
   tags?: string[];
+  culturalTags?: string[];
   year?: number;
   summary?: string;
   reason?: string;
@@ -174,22 +201,26 @@ export async function workflowPatch(params: {
   if (!params.trackId) {
     throw new CliError({
       code: "MISSING_TRACK_ID",
-      message: "Provide a Spotify track ID to patch.",
+      message: "Provide a Spotify entity ID to patch.",
       exitCode: EXIT_CODES.VALIDATION,
     });
   }
+  const scope = params.scope || "track";
+  const storageKey = scope === "track" ? params.trackId : `${scope}:${params.trackId}`;
   const repo = params.repo ?? createMusicRepository();
-  const existing = await repo.patches.get(params.trackId);
+  const existing = await repo.patches.get(storageKey);
   const merged = TrackPatchSchema.parse({
     ...existing,
     trackId: params.trackId,
+    scope,
     ...(params.tags?.length ? { tags: params.tags } : {}),
+    ...(params.culturalTags?.length ? { culturalTags: params.culturalTags } : {}),
     ...(params.year ? { year: params.year } : {}),
     ...(params.summary ? { summary: params.summary } : {}),
     source: params.source || "user",
     reason: params.reason || existing?.reason || "",
     updatedAt: new Date().toISOString(),
   });
-  await repo.patches.save(params.trackId, merged);
+  await repo.patches.save(storageKey, merged);
   return { patch: merged };
 }

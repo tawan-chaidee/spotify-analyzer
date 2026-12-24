@@ -1,5 +1,5 @@
-import type { AnalyzedTrack, Conflict } from "../schemas.ts";
-import { inferTagFromLabel } from "./tags.ts";
+import type { AnalyzedTrack, Conflict } from "../../schemas.ts";
+import { inferTagFromLabel } from "../ref/taxonomy.ts";
 
 function hasAnyTag(track: AnalyzedTrack): boolean {
   return Boolean(
@@ -28,7 +28,6 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
   const conflicts: Conflict[] = [];
   let autoPatchedCount = 0;
 
-  // Build artist -> known tags map from sibling tracks in the same playlist
   const artistSiblingTags = new Map<string, Map<string, number>>();
   for (const item of items) {
     const artist = item.artists[0];
@@ -50,7 +49,6 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
   for (const item of items) {
     const primaryArtist = item.artists[0] || "Unknown artist";
 
-    // 1. Missing tags -> try deterministic auto-patch from label or sibling tracks
     if (!hasAnyTag(item)) {
       const labelHint = inferTagFromLabel(item.album?.label);
       const siblingCounts = artistSiblingTags.get(primaryArtist);
@@ -83,7 +81,6 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
         });
       }
     } else if (!item.tags.patch?.length && areIncompatible(item.tags.track, item.tags.album)) {
-      // 2. Conflicting track vs album tags
       conflicts.push({
         trackId: item.trackId,
         position: item.position,
@@ -95,7 +92,6 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
       });
     }
 
-    // 3. Missing lyrics
     if (!item.lyricArc && !item.summary) {
       conflicts.push({
         trackId: item.trackId,

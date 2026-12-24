@@ -26,23 +26,28 @@ Before asking questions or guessing parameters, silently check state:
 
 | Tier | Commands | Rule |
 | :--- | :--- | :--- |
-| **Tier 1 — Silent & Reversible** | `auth status`, `playlists`, `inspect`, `enrich`, `analyze`, `patch`, dry-run `reorder --view final`, dry-run `create-playlist`, dry-run `add-tracks`, dry-run `remove-tracks`, dry-run `edit-playlist` | Run autonomously without asking permission. |
+| **Tier 1 — Silent & Reversible** | `auth status`, `playlists`, `search`, `inspect`, `enrich`, `analyze` (including `--enrich`, `--view hierarchy`), `patch` (`--scope track\|artist\|album`), dry-run `reorder --view final`, dry-run `create-playlist`, dry-run `add-tracks`, dry-run `remove-tracks`, dry-run `edit-playlist` | Run autonomously without asking permission. |
 | **Tier 2 — Gated Mutations** | `reorder --yes`, `restore --yes`, `create-playlist --yes`, `add-tracks --yes`, `remove-tracks --yes`, `edit-playlist --yes` | **Always** run the dry-run preview first, show the exact affected tracks or metadata diff, and wait for explicit user approval. Never infer `--yes` from *"sort it"*, *"clean it up"*, or *"remove X"*. |
 
 **Scope Boundaries (Does Not Do):** Never control live playback/queue, never edit `.spotify-reorder/cache/` files manually (always use `patch`), and never run any `--yes` mutation without explicit approval of the previewed changes.
 
 ## 3. Core Workflows
 
-### A. Analyze a Playlist (or `top:4w|6m|1y` / `liked`)
+### A. Analyze a Playlist (URL, ID, `top:4w|6m|1y`, or `liked`)
 ```bash
-spotify-curate inspect <TARGET> --output .spotify-reorder/snapshots/<TARGET>.json
-spotify-curate enrich <TARGET> --source .spotify-reorder/snapshots/<TARGET>.json --sources all
-spotify-curate analyze <TARGET> --source .spotify-reorder/snapshots/<TARGET>.json --output .spotify-reorder/contexts/<TARGET>-analysis.json
+# One-shot (inspect + enrich + analyze) or step-by-step:
+spotify-curate analyze <TARGET_OR_URL> --enrich --output .spotify-reorder/contexts/<TARGET>-analysis.json
+# Or step-by-step with explicit snapshot & progress mode (--progress auto|bar|json|none):
+spotify-curate inspect <TARGET_OR_URL> --output .spotify-reorder/snapshots/<TARGET>.json
+spotify-curate enrich <TARGET_OR_URL> --source .spotify-reorder/snapshots/<TARGET>.json --sources all
+spotify-curate analyze <TARGET_OR_URL> --source .spotify-reorder/snapshots/<TARGET>.json --output .spotify-reorder/contexts/<TARGET>-analysis.json
 ```
-- Use `--view summary` or `--view conflicts` on `analyze` when you only need a compact overview.
-- Inspect `manifest.unresolvedConflicts` and `conflicts[]`. For unresolved conflicts (missing tags or mislabeled storefront genres), inspect `lyricArc`, `motifs`, `album.label`, and `year`, persist an override via `patch`, and re-run `analyze`:
+- Use `--view summary`, `--view hierarchy` (`document → artist → album → track` tree), or `--view conflicts` on `analyze` when you only need a focused view.
+- Use `--sources culture` (or `--sources musicbrainz`) to include free MusicBrainz community folksonomy tags alongside Wikipedia and opt-in Last.fm (`LASTFM_API_KEY`).
+- Inspect `globalMotifs`, `orderAnalysis`, `hierarchy`, and `conflicts[]`. For unresolved conflicts or persistent cultural notes, use `patch` (`--scope track|artist|album`) and re-run `analyze`:
   ```bash
   spotify-curate patch <TRACK_ID> --tags "thai-pop,dance" --by llm --reason "Dance pop mislabeled as rock"
+  spotify-curate patch <ARTIST_ID> --scope artist --cultural-tags "queer-anthem,bedroom-pop" --by user --reason "Scene context"
   ```
 
 ### B. Re-organize a Playlist (Propose → Preview → Approve → Apply)
@@ -63,8 +68,12 @@ spotify-curate analyze <TARGET> --source .spotify-reorder/snapshots/<TARGET>.jso
   spotify-curate create-playlist --name "<Name> — Preview" --source .spotify-reorder/snapshots/<PLAYLIST_ID>.json --order .spotify-reorder/plans/<PLAYLIST_ID>-plan.json --yes
   ```
 
-### D. Add, Remove, or Edit Playlist Details (Dry-Run Preview → Explicit Approval)
-- Always run without `--yes` first and show the exact tracks/diff to the user:
+### D. Search, Add, Remove, or Edit Playlist Details (Dry-Run Preview → Explicit Approval)
+- Use `search` to verify Spotify track/album/artist IDs before proposing additions:
+  ```bash
+  spotify-curate search "No Surprises Radiohead" --type track --limit 5
+  ```
+- Always run mutations without `--yes` first and show the exact tracks/diff to the user:
   ```bash
   spotify-curate remove-tracks <PLAYLIST_ID> --tracks "<TRACK_ID_1>,<TRACK_ID_2>"
   spotify-curate add-tracks <PLAYLIST_ID> --tracks "<TRACK_ID_OR_URI>" [--position 0]

@@ -8,8 +8,20 @@ export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
+export function normalizePlaylistTarget(raw: string): string {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("spotify:playlist:")) {
+    return trimmed.slice("spotify:playlist:".length).split(":")[0] || "";
+  }
+  const urlMatch = trimmed.match(/open\.spotify\.com\/playlist\/([A-Za-z0-9]+)/);
+  if (urlMatch?.[1]) return urlMatch[1];
+  return trimmed;
+}
+
 export function isReadOnlyTarget(target: string): boolean {
-  return target.startsWith("top:") || target === "liked" || target === "demo";
+  const normalized = normalizePlaylistTarget(target);
+  return normalized.startsWith("top:") || normalized === "liked" || normalized === "demo";
 }
 
 export function assertMutableLiveTarget(params: {
@@ -40,14 +52,16 @@ export async function resolveTarget(
   limit?: number,
 ): Promise<PlaylistDocument> {
   if (sourcePath) return loadPlaylistSnapshot(sourcePath);
-  if (!target || target === "demo") {
+  const normalized = normalizePlaylistTarget(target);
+  if (!normalized || normalized === "demo") {
     throw new CliError({
       code: "MISSING_SOURCE",
-      message: "Provide a Spotify target (playlist ID, top:4w|6m|1y, liked) or `--source FILE`.",
+      message:
+        "Provide a Spotify target (playlist ID/URL, top:4w|6m|1y, liked) or `--source FILE`.",
       exitCode: EXIT_CODES.VALIDATION,
     });
   }
-  return inspectSpotifyTarget(target, { limit });
+  return inspectSpotifyTarget(normalized, { limit });
 }
 
 export function normalizeTrackUri(raw: string): string {

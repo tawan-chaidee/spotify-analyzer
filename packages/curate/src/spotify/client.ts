@@ -397,3 +397,97 @@ export async function updatePlaylistDetails(params: {
     body,
   });
 }
+
+export interface SpotifySearchResultItem {
+  id: string;
+  uri: string;
+  type: "track" | "album" | "artist";
+  name: string;
+  artists?: string[];
+  album?: string;
+  releaseDate?: string;
+  durationMs?: number;
+  spotifyUrl: string;
+}
+
+export async function searchSpotifyCatalog(params: {
+  query: string;
+  type?: "track" | "album" | "artist";
+  limit?: number;
+}): Promise<SpotifySearchResultItem[]> {
+  const type = params.type || "track";
+  const limit = Math.max(1, Math.min(params.limit ?? 5, 25));
+  const raw = await request<{
+    tracks?: {
+      items?: Array<{
+        id?: string;
+        uri?: string;
+        name?: string;
+        duration_ms?: number;
+        artists?: Array<{ name?: string }>;
+        album?: { name?: string; release_date?: string };
+        external_urls?: { spotify?: string };
+      }>;
+    };
+    albums?: {
+      items?: Array<{
+        id?: string;
+        uri?: string;
+        name?: string;
+        release_date?: string;
+        artists?: Array<{ name?: string }>;
+        external_urls?: { spotify?: string };
+      }>;
+    };
+    artists?: {
+      items?: Array<{
+        id?: string;
+        uri?: string;
+        name?: string;
+        external_urls?: { spotify?: string };
+      }>;
+    };
+  }>(
+    `/search?type=${encodeURIComponent(type)}&limit=${limit}&q=${encodeURIComponent(params.query)}`,
+  );
+
+  if (type === "album") {
+    return (raw?.albums?.items || [])
+      .filter((a) => Boolean(a?.id))
+      .map((a) => ({
+        id: a.id || "",
+        uri: a.uri || `spotify:album:${a.id}`,
+        type: "album" as const,
+        name: a.name || "",
+        artists: (a.artists || []).map((ar) => ar.name || "").filter(Boolean),
+        releaseDate: a.release_date || "",
+        spotifyUrl: a.external_urls?.spotify || spotifyWebUrl("album", a.id || ""),
+      }));
+  }
+  if (type === "artist") {
+    return (raw?.artists?.items || [])
+      .filter((a) => Boolean(a?.id))
+      .map((a) => ({
+        id: a.id || "",
+        uri: a.uri || `spotify:artist:${a.id}`,
+        type: "artist" as const,
+        name: a.name || "",
+        spotifyUrl:
+          a.external_urls?.spotify ||
+          `${(process.env.SPOTIFY_WEB_URL || "https://open.spotify.com").replace(/\/+$/, "")}/artist/${encodeURIComponent(a.id || "")}`,
+      }));
+  }
+  return (raw?.tracks?.items || [])
+    .filter((t) => Boolean(t?.id))
+    .map((t) => ({
+      id: t.id || "",
+      uri: t.uri || `spotify:track:${t.id}`,
+      type: "track" as const,
+      name: t.name || "",
+      artists: (t.artists || []).map((ar) => ar.name || "").filter(Boolean),
+      album: t.album?.name || "",
+      releaseDate: t.album?.release_date || "",
+      durationMs: t.duration_ms ?? 0,
+      spotifyUrl: t.external_urls?.spotify || spotifyWebUrl("track", t.id || ""),
+    }));
+}

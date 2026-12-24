@@ -471,8 +471,26 @@ export async function startMockCollectorServer(): Promise<MockCollectorServer> {
       hits.wikipedia += 1;
       const gsrsearch = url.searchParams.get("gsrsearch") || "";
       const titles = url.searchParams.get("titles") || "";
-      if (gsrsearch.includes("Beta") || titles.includes("Beta")) {
+      if (gsrsearch.includes("Beta") || titles.includes("Beta") || gsrsearch.includes("Unknown")) {
         res.end(JSON.stringify({ query: { pages: {} } }));
+        return;
+      }
+      if (gsrsearch.includes("album")) {
+        res.end(
+          JSON.stringify({
+            query: {
+              pages: {
+                "2": {
+                  title: "Debut Album",
+                  description: "2020 studio album by Alpha",
+                  extract: "Debut Album is the debut studio album by Alpha.",
+                  categories: [{ title: "Category:Alternative rock albums" }],
+                  pageprops: { wikibase_item: "Q456" },
+                },
+              },
+            },
+          }),
+        );
         return;
       }
       res.end(

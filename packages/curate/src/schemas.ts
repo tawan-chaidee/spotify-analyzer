@@ -129,6 +129,7 @@ export const TrackSignalsSchema = z.object({
   gain: z.number().nullable().optional(),
   previewUrl: z.string().optional(),
   summary: z.string().nullable().optional(),
+  folksonomy: z.array(z.string()).optional(),
 });
 export type TrackSignals = z.output<typeof TrackSignalsSchema>;
 
@@ -141,13 +142,27 @@ export const AlbumSignalsSchema = z.object({
   releaseDate: z.string().optional(),
   appleMusicUrl: z.string().optional(),
   deezerUrl: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  subgenres: z.array(z.string()).optional(),
+  culturalTags: z.array(z.string()).optional(),
+  description: z.string().optional(),
+  extract: z.string().optional(),
+  culturalContext: z.string().optional(),
+  wikidataId: z.string().optional(),
+  title: z.string().optional(),
+  lang: z.string().optional(),
 });
 export type AlbumSignals = z.output<typeof AlbumSignalsSchema>;
 
 export const ArtistSignalsSchema = z.object({
   tags: z.array(z.string()).optional(),
+  subgenres: z.array(z.string()).optional(),
+  culturalTags: z.array(z.string()).optional(),
+  folksonomy: z.array(z.string()).optional(),
+  origin: z.string().optional(),
   description: z.string().optional(),
   extract: z.string().optional(),
+  culturalContext: z.string().optional(),
   wikidataId: z.string().optional(),
   title: z.string().optional(),
   lang: z.string().optional(),
@@ -170,7 +185,9 @@ export type CachedEntity = z.output<typeof CachedEntitySchema>;
 
 export const TrackPatchSchema = z.object({
   trackId: z.string().min(1),
+  scope: z.enum(["track", "artist", "album"]).optional().default("track"),
   tags: z.array(z.string()).optional(),
+  culturalTags: z.array(z.string()).optional(),
   year: z.number().int().positive().optional(),
   summary: z.string().optional(),
   source: z.enum(["user", "llm", "auto"]).default("user"),
@@ -221,11 +238,92 @@ export interface AnalyzedTrack {
     intensity?: "soft" | "mid" | "loud";
   };
   motifs?: string[];
+  folksonomy?: string[];
+  culturalTags?: string[];
   lyricArc: LyricArc | null;
   summary?: string;
   refs: {
     spotifyUrl: string;
   };
+}
+
+export interface GlobalMotif {
+  term: string;
+  trackCount: number;
+  artistCount: number;
+  count: number;
+  score: number;
+}
+
+export interface OrderAnalysis {
+  sameArtistTransitions: number;
+  clumpingRatio: number;
+  artistBlocks: Array<{
+    artist: string;
+    startPosition: number;
+    endPosition: number;
+    length: number;
+  }>;
+  intensityJumps: Array<{
+    fromPosition: number;
+    toPosition: number;
+    fromTrack: string;
+    toTrack: string;
+    from: "soft" | "loud";
+    to: "soft" | "loud";
+  }>;
+  bpmJumps: Array<{
+    fromPosition: number;
+    toPosition: number;
+    fromTrack: string;
+    toTrack: string;
+    fromBpm: number;
+    toBpm: number;
+    delta: number;
+  }>;
+  albumOrderStreaks: Array<{
+    album: string;
+    artist: string;
+    startPosition: number;
+    endPosition: number;
+    length: number;
+  }>;
+}
+
+export interface CatalogArtistNode {
+  id: string;
+  name: string;
+  trackCount: number;
+  positions: number[];
+  tags: string[];
+  subgenres?: string[];
+  culturalTags?: string[];
+  origin?: string;
+  description?: string;
+  extract?: string;
+  albums: Array<{
+    albumIds: string[];
+    name: string;
+    year: number | null;
+    label?: string;
+    genre?: string;
+    subgenres?: string[];
+    culturalTags?: string[];
+    description?: string;
+    extract?: string;
+    trackCount: number;
+    tracks: Array<{
+      position: number;
+      trackId: string;
+      name: string;
+      year: number | null;
+      trackNumber: number | null;
+      audio?: {
+        bpm?: number;
+        intensity?: "soft" | "mid" | "loud";
+      };
+    }>;
+  }>;
 }
 
 export interface AnalysisPack {
@@ -255,6 +353,9 @@ export interface AnalysisPack {
     eras: Record<string, number>;
     tags: Record<string, number>;
   };
+  globalMotifs: GlobalMotif[];
+  orderAnalysis: OrderAnalysis;
+  hierarchy: CatalogArtistNode[];
   artists: Record<
     string,
     {
@@ -262,6 +363,14 @@ export interface AnalysisPack {
       name: string;
       trackCount: number;
       tags: string[];
+      subgenres?: string[];
+      culturalTags?: string[];
+      folksonomy?: string[];
+      origin?: string;
+      description?: string;
+      extract?: string;
+      culturalContext?: string;
+      wikidataId?: string;
       confidence: Confidence | null;
     }
   >;
@@ -276,6 +385,13 @@ export interface AnalysisPack {
       totalTracks: number | null;
       label: string;
       genre: string;
+      tags?: string[];
+      subgenres?: string[];
+      culturalTags?: string[];
+      description?: string;
+      extract?: string;
+      culturalContext?: string;
+      wikidataId?: string;
       trackCount: number;
       refs: {
         spotifyUrl: string;

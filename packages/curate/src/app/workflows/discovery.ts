@@ -1,6 +1,11 @@
 import type { PlaylistDocument } from "../../schemas.ts";
 import { login, readSession, type SessionSummary, summarizeSession } from "../../spotify/auth.ts";
-import { listUserPlaylists, type UserPlaylistSummary } from "../../spotify/client.ts";
+import {
+  listUserPlaylists,
+  type SpotifySearchResultItem,
+  searchSpotifyCatalog,
+  type UserPlaylistSummary,
+} from "../../spotify/client.ts";
 import { writeJsonFile } from "../../storage/snapshots.ts";
 import { resolveTarget } from "./shared.ts";
 
@@ -53,5 +58,31 @@ export async function workflowInspect(params: {
       `spotify-curate enrich ${playlist.playlist.id}${sourceFlag}`,
       `spotify-curate analyze ${playlist.playlist.id}${sourceFlag}`,
     ],
+  };
+}
+
+export async function workflowSearch(params: {
+  query: string;
+  type?: "track" | "album" | "artist";
+  limit?: number;
+}): Promise<{
+  query: string;
+  type: "track" | "album" | "artist";
+  results: SpotifySearchResultItem[];
+  nextActions: string[];
+}> {
+  const type = params.type || "track";
+  const results = await searchSpotifyCatalog({
+    query: params.query,
+    type,
+    limit: params.limit,
+  });
+  const firstId = results[0]?.id || "<TRACK_ID>";
+  return {
+    query: params.query,
+    type,
+    results,
+    nextActions:
+      type === "track" ? [`spotify-curate add-tracks <PLAYLIST_ID> --tracks ${firstId}`] : [],
   };
 }

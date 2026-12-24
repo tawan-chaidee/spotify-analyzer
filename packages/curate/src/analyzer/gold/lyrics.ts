@@ -1,39 +1,5 @@
-import type { LyricArc } from "../schemas.ts";
-
-export const FILLER_WORDS = new Set([
-  "oh",
-  "ooh",
-  "oooh",
-  "ah",
-  "aah",
-  "yeah",
-  "yea",
-  "na",
-  "la",
-  "da",
-  "ha",
-  "hey",
-  "ho",
-  "hoo",
-  "woah",
-  "whoa",
-  "uh",
-  "hmm",
-  "mmm",
-  "ฮู",
-  "โอ้",
-  "โว้",
-  "โว๊ะ",
-  "เย้",
-  "อา",
-  "ปับปา",
-  "ดีดับ",
-  "ปับปับปา",
-  "จัด",
-  "จา",
-  "ดี",
-  "ดา",
-]);
+import type { LyricArc } from "../../schemas.ts";
+import { FILLER_WORDS } from "../ref/stopwords.ts";
 
 function isFillerLine(line: string, artistLower: string): boolean {
   if (/^(เพลง|ศิลปิน|คำร้อง|ทำนอง|เรียบเรียง)\s*:/i.test(line)) return true;

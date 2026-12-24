@@ -50,6 +50,7 @@ export const deezerTrackCollector = defineCollector<PlaylistItem, TrackSignals, 
   provides: ["bpm", "gain", "releaseDate", "previewUrl"],
   rateLimitMs: 120,
   keyOf: (track) => track.trackId,
+  labelOf: (track) => track.name,
   async fetch(track) {
     const artist = track.artists[0] || "";
     return waterfallResult<CollectorPayload<TrackSignals>>(
@@ -96,6 +97,7 @@ export const deezerAlbumCollector = defineCollector<AlbumEntity, AlbumSignals, C
   provides: ["label", "recordType", "totalTracks", "deezerUrl"],
   rateLimitMs: 120,
   keyOf: (album) => album.id,
+  labelOf: (album) => album.name,
   async fetch(album) {
     const query = `${album.artist || ""} ${album.name || ""}`.trim();
     if (!query) return err({ kind: "not_found", message: "Empty album query" });

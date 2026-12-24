@@ -32,6 +32,7 @@
   "dependencies": {
     "@spotify-suite/core": "*",
     "citty": "^0.2.2",
+    "stopword": "^3.1.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
