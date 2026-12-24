@@ -7,17 +7,6 @@
 1. **Gather Data, Context & Analyze** — Turn any Spotify playlist (URL/ID), personal listening window (`top:4w|6m|1y`, `liked`), or local snapshot into structured musical, lyrical (TF-IDF motifs), structural (`clumpingRatio`, artist blocks, BPM/intensity jumps), and cultural evidence (`LRCLIB`, `iTunes`, `Deezer`, `Wikipedia`, `MusicBrainz`, opt-in `Last.fm`), with persistent scoped `patch` overrides (`track`, `artist`, `album`).
 2. **Create, Edit & Manipulate Playlists** — Re-sequence playlists (`reorder` with `desiredTrackIds` + audio-aware Before → After `orderDiff`), clone or build private playlists from scratch (`create-playlist`), search verified catalog IDs in batch (`search`), edit tracks/metadata (`add-tracks`, `remove-tracks`, `edit-playlist`), and roll back anytime (`restore`). Every mutation is dry-run by default and gated by a cryptographic `--confirm <token>`.
 
-```text
-User prompt (natural language)
-  → Slim Agent Skill (.agents/skills/spotify-curate/SKILL.md)
-      • Proposes 2–3 curatorial arcs when requests are vague
-      • Shows dry-run diffs and waits for explicit approval
-  → Deterministic CLI (spotify-curate)
-      • Parallel per-host collectors + 429 circuit-breaker + 30d per-source cache
-      • Pure Medallion analyzer (ref -> silver -> gold) -> compact self-guiding output
-      • Dry-run previews, --confirm <token> gates, pre-write backups, and live verification
-```
-
 See [`docs/system-architecture.md`](docs/system-architecture.md) for architecture details and [`docs/data-methodology.md`](docs/data-methodology.md) for the 4-tier Source-of-Truth & survivorship methodology.
 
 ---
