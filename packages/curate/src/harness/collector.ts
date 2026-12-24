@@ -155,6 +155,10 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
         continue;
       }
 
+      const cachedByKey = params.refresh
+        ? {}
+        : await store.getMany(entities.map((e) => collector.keyOf(e)));
+
       const poolSize = Math.max(
         1,
         Math.min(collector.concurrency ?? defaultConcurrency, total || 1),
@@ -176,7 +180,7 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
             continue;
           }
 
-          const existing = await store.get(key);
+          const existing = cachedByKey[key];
           if (!params.refresh && store.isFresh(existing?.sources?.[collector.id])) {
             cached += 1;
             completed += 1;

@@ -56,6 +56,7 @@ function extractArtistEntities(playlist: PlaylistDocument): ArtistEntity[] {
 export async function workflowEnrich(params: {
   target: string;
   sourcePath?: string;
+  playlist?: PlaylistDocument;
   sourcesSpec?: string;
   limit?: number;
   budget?: number;
@@ -71,7 +72,7 @@ export async function workflowEnrich(params: {
   nextActions: string[];
 }> {
   const repo = params.repo ?? createMusicRepository();
-  const playlist = await resolveTarget(params.target, params.sourcePath);
+  const playlist = params.playlist ?? (await resolveTarget(params.target, params.sourcePath));
   const collectors = resolveCollectors(params.sourcesSpec || "all");
   const limit = params.limit && params.limit > 0 ? params.limit : Infinity;
   const budget = params.budget !== undefined && params.budget >= 0 ? params.budget : Infinity;
@@ -140,10 +141,12 @@ export async function workflowAnalyze(params: {
   nextActions: string[];
 }> {
   const repo = params.repo ?? createMusicRepository();
+  const playlist = await resolveTarget(params.target, params.sourcePath);
   if (params.enrich) {
     await workflowEnrich({
       target: params.target,
       sourcePath: params.sourcePath,
+      playlist,
       sourcesSpec: params.sourcesSpec,
       refresh: params.refresh,
       concurrency: params.concurrency,
@@ -152,7 +155,6 @@ export async function workflowAnalyze(params: {
       onProgressEvent: params.onProgressEvent,
     });
   }
-  const playlist = await resolveTarget(params.target, params.sourcePath);
   const trackIds = playlist.items.map((i) => i.trackId).filter(Boolean);
   const albumIds = playlist.items.map((i) => i.albumId).filter(Boolean);
   const artistIds = playlist.items.flatMap((i) => i.artistIds).filter(Boolean);
