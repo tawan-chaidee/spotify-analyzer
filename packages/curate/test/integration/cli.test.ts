@@ -47,6 +47,10 @@ test("CLI returns structured JSON error with semantic exit code 4 on stale snaps
     const errPayload = JSON.parse(missing.stdout);
     assert.equal(errPayload.ok, false);
     assert.equal(errPayload.error.code, "FILE_NOT_FOUND");
+
+    const readonly = await runCli(["reorder", "top:6m", "--order", "fixtures/demo-order.json"]);
+    assert.equal(readonly.status, 1);
+    assert.equal(JSON.parse(readonly.stdout).error.code, "READONLY_TARGET");
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

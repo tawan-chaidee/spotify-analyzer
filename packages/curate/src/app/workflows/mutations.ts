@@ -111,6 +111,12 @@ export async function workflowReorder(params: {
   yes: boolean;
   confirm?: string;
 }) {
+  assertMutableLiveTarget({
+    playlistId: params.playlistId,
+    sourcePath: params.sourcePath,
+    yes: params.yes,
+    action: "reorder",
+  });
   const playlist = await resolveTarget(params.playlistId, params.sourcePath);
   const plan = await loadReorderPlan(params.orderPath);
   const movement = createMovementPlan(playlist, plan);
@@ -155,12 +161,6 @@ export async function workflowReorder(params: {
     };
   }
 
-  assertMutableLiveTarget({
-    playlistId: playlist.playlist.id,
-    sourcePath: params.sourcePath,
-    yes: params.yes,
-    action: "reorder",
-  });
   assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const backupPath = await writePlaylistBackup(playlist);
@@ -168,7 +168,7 @@ export async function workflowReorder(params: {
     label: "Reorder",
     movement,
     backupPath,
-    fixCommand: `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(backupPath)} --yes`,
+    fixCommand: `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(backupPath)}`,
   });
 
   const verifiedLive = await inspectLivePlaylist(movement.playlistId);
@@ -201,6 +201,12 @@ export async function workflowRestore(params: {
   yes: boolean;
   confirm?: string;
 }) {
+  assertMutableLiveTarget({
+    playlistId: params.playlistId,
+    sourcePath: params.sourcePath,
+    yes: params.yes,
+    action: "restore",
+  });
   const livePlaylist = await resolveTarget(params.playlistId, params.sourcePath);
   const backupPlaylist = await loadPlaylistSnapshot(params.backupPath);
   const restorePlan = buildRestorePlan(livePlaylist, backupPlaylist);
@@ -224,12 +230,6 @@ export async function workflowRestore(params: {
     };
   }
 
-  assertMutableLiveTarget({
-    playlistId: livePlaylist.playlist.id,
-    sourcePath: params.sourcePath,
-    yes: params.yes,
-    action: "restore",
-  });
   assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const preRestoreBackup = await writePlaylistBackup(livePlaylist);
@@ -237,7 +237,7 @@ export async function workflowRestore(params: {
     label: "Restore",
     movement,
     backupPath: preRestoreBackup,
-    fixCommand: `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(params.backupPath)} --yes`,
+    fixCommand: `spotify-curate restore ${shellQuote(movement.playlistId)} --backup ${shellQuote(params.backupPath)}`,
   });
 
   return {
@@ -314,7 +314,7 @@ export async function workflowAddTracks(params: {
       code: "PARTIAL_MUTATION",
       message: `Add tracks failed: ${reason}`,
       exitCode: EXIT_CODES.UPSTREAM,
-      fixCommand: `spotify-curate restore ${shellQuote(playlist.playlist.id)} --backup ${shellQuote(backupPath)} --yes`,
+      fixCommand: `spotify-curate restore ${shellQuote(playlist.playlist.id)} --backup ${shellQuote(backupPath)}`,
       details: { backupPath },
     });
   }
@@ -327,7 +327,7 @@ export async function workflowAddTracks(params: {
     urisAdded: uris,
     snapshotId,
     backupPath,
-    undoCommand: `spotify-curate remove-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(uris.join(","))} --yes`,
+    undoCommand: `spotify-curate remove-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(uris.join(","))}`,
     nextActions: [],
   };
 }
@@ -417,7 +417,7 @@ export async function workflowRemoveTracks(params: {
       code: "PARTIAL_MUTATION",
       message: `Remove tracks failed: ${reason}`,
       exitCode: EXIT_CODES.UPSTREAM,
-      fixCommand: `spotify-curate restore ${shellQuote(playlist.playlist.id)} --backup ${shellQuote(backupPath)} --yes`,
+      fixCommand: `spotify-curate restore ${shellQuote(playlist.playlist.id)} --backup ${shellQuote(backupPath)}`,
       details: { backupPath },
     });
   }
@@ -430,7 +430,7 @@ export async function workflowRemoveTracks(params: {
     removedCount: matched.length,
     snapshotId,
     backupPath,
-    undoCommand: `spotify-curate add-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(urisToRemove.join(","))} --yes`,
+    undoCommand: `spotify-curate add-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(urisToRemove.join(","))}`,
     nextActions: [],
   };
 }
@@ -512,7 +512,7 @@ export async function workflowEditPlaylist(params: {
     dryRun: false as const,
     playlistId: details.id,
     changes,
-    undoCommand: `spotify-curate edit-playlist ${shellQuote(details.id)} ${undoFlags} --yes`,
+    undoCommand: `spotify-curate edit-playlist ${shellQuote(details.id)} ${undoFlags}`,
     nextActions: [],
   };
 }
