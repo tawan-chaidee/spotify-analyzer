@@ -17,10 +17,8 @@ The repository contains two Spotify applications sharing one runtime-agnostic co
 | Web feature-to-code map | [docs/features.md](docs/features.md) |
 | Shared Spotify auth & API integration | [docs/spotify-integration.md](docs/spotify-integration.md) |
 | CI, Cloudflare Workers & npm release | [docs/deployment.md](docs/deployment.md) |
-| Bring-your-own Spotify app design | [docs/byo-spotify-client-id.md](docs/byo-spotify-client-id.md) |
-| Svelte migration history | [docs/svelte-migration.md](docs/svelte-migration.md) |
-| Experimental `spotify-curate` CLI & skill | [packages/curate/README.md](packages/curate/README.md) |
-| `spotify-curate` harness architecture | [packages/curate/docs/system-architecture.md](packages/curate/docs/system-architecture.md) |
+| `music-curator` CLI & skill (`packages/curate`) | [packages/curate/README.md](packages/curate/README.md) |
+| `music-curator` architecture | [packages/curate/docs/system-architecture.md](packages/curate/docs/system-architecture.md) |
 | Release history | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Quick commands (monorepo root)
