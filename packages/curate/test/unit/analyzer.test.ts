@@ -12,7 +12,23 @@ import {
   SCENE_RULES,
   SUBGENRE_RULES,
 } from "../../src/analyzer/ref/taxonomy.ts";
+import {
+  formatAnalyzeHuman,
+  formatEnrichHuman,
+  formatHierarchyHuman,
+  formatInspectHuman,
+  formatPlaylistsHuman,
+  formatRemoveTracksDryRunHuman,
+  formatReorderAppliedHuman,
+  formatReorderDryRunHuman,
+} from "../../src/app/format.ts";
 import { createProgressReporter } from "../../src/app/progress.ts";
+import {
+  isReadOnlyTarget,
+  normalizePlaylistTarget,
+  normalizeTrackUri,
+  shellQuote,
+} from "../../src/app/workflows/shared.ts";
 import { PlaylistDocumentSchema } from "../../src/schemas.ts";
 
 test("extracts opening, chorus, and closing lyric arcs while stripping fillers", () => {
@@ -516,4 +532,118 @@ test("analyzePlaylistOrder detects artist blocks, jumps, and album streaks while
   assert.equal(tree[0]?.albums.length, 1);
   assert.deepEqual(tree[0]?.albums[0]?.albumIds, ["a1", "a2"]);
   assert.deepEqual(tree[0]?.albums[0]?.subgenres, ["art-rock"]);
+
+  assert.equal(
+    normalizePlaylistTarget("https://open.spotify.com/playlist/4IQUrTDRNMzikvzbbhsw0X?si=abc"),
+    "4IQUrTDRNMzikvzbbhsw0X",
+  );
+  assert.equal(
+    normalizePlaylistTarget("spotify:playlist:4IQUrTDRNMzikvzbbhsw0X"),
+    "4IQUrTDRNMzikvzbbhsw0X",
+  );
+  const samplePack = compilePlaylistAnalysis(
+    PlaylistDocumentSchema.parse({
+      schemaVersion: 1,
+      playlist: { id: "pl-h", name: "Human View", snapshotId: "snap-h" },
+      items: [
+        {
+          position: 0,
+          trackId: "t1",
+          name: "Song",
+          artistIds: ["a1"],
+          artistNames: ["Band"],
+          albumId: "alb1",
+          albumName: "LP",
+          releaseDate: "1997-01-01",
+        },
+      ],
+    }),
+  );
+  assert.ok(formatAnalyzeHuman(samplePack).includes("Playlist: Human View"));
+  assert.ok(formatHierarchyHuman(samplePack).includes("Band (1t)"));
+  assert.ok(
+    formatPlaylistsHuman([
+      {
+        id: "pl-1",
+        name: "Mix",
+        owner: "u",
+        isPublic: true,
+        collaborative: false,
+        totalTracks: 3,
+        spotifyUrl: "",
+      },
+    ]).includes("Mix"),
+  );
+  assert.ok(
+    formatEnrichHuman(
+      [
+        {
+          collector: "lrclib",
+          scope: "tracks",
+          selected: 1,
+          requests: 1,
+          hits: 1,
+          cached: 0,
+          transientErrors: 0,
+          skipped: 0,
+        },
+      ],
+      1,
+    ).includes("Total requests: 1"),
+  );
+  assert.ok(
+    formatInspectHuman(
+      PlaylistDocumentSchema.parse({
+        schemaVersion: 1,
+        playlist: { id: "pl-h", name: "Human View", snapshotId: "snap-h" },
+        items: [{ position: 0, trackId: "t1", name: "Song", artistNames: ["Band"] }],
+      }),
+    ).includes("Song"),
+  );
+  assert.ok(
+    formatReorderDryRunHuman({
+      playlistName: "Human View",
+      playlistId: "pl-h",
+      snapshotId: "snap-h",
+      moveCount: 1,
+      view: "final",
+      moves: [{ step: 1, name: "Song", rangeLength: 1, from: 2, to: 1 }],
+      finalOrder: [{ finalPosition: 0, originalPosition: 1, name: "Song", artists: ["Band"] }],
+    }).includes("Song"),
+  );
+  assert.ok(
+    formatReorderDryRunHuman({
+      playlistName: "Human View",
+      playlistId: "pl-h",
+      snapshotId: "snap-h",
+      moveCount: 1,
+      view: "moves",
+      moves: [{ step: 1, name: "Song", rangeLength: 1, from: 2, to: 1 }],
+      finalOrder: [],
+    }).includes("Move Song"),
+  );
+  assert.ok(
+    formatReorderAppliedHuman({
+      appliedMoves: 1,
+      playlistId: "pl-h",
+      previousSnapshotId: "s1",
+      snapshotId: "s2",
+      verified: true,
+      backupPath: "/tmp/b.json",
+    }).includes("Applied 1 moves"),
+  );
+  assert.ok(
+    formatRemoveTracksDryRunHuman({
+      playlistName: "Human View",
+      playlistId: "pl-h",
+      removeCount: 1,
+      tracksToRemove: [{ position: 0, trackId: "t1", name: "Song", artists: ["Band"] }],
+    }).includes("Song"),
+  );
+  assert.equal(shellQuote("a'b"), "'a'\\''b'");
+  assert.equal(isReadOnlyTarget("top:6m"), true);
+  assert.equal(
+    normalizeTrackUri("https://open.spotify.com/track/10nyNJ6zNy2YVYLrcwLccB"),
+    "spotify:track:10nyNJ6zNy2YVYLrcwLccB",
+  );
 });

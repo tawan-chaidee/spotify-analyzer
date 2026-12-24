@@ -178,6 +178,9 @@ export const EN_FUNCTION_WORDS: readonly string[] = [
   "through",
   "back",
   "off",
+  "every",
+  "around",
+  "already",
   "everybody",
   "everyone",
   "someone",
@@ -199,6 +202,14 @@ export const EN_CONVERSATIONAL_FILLERS: readonly string[] = [
   "phew",
   "yep",
   "nope",
+  "guess",
+  "really",
+  "maybe",
+  "better",
+  "little",
+  "right",
+  "thing",
+  "things",
 ];
 
 /**

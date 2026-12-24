@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { emitSuccess } from "../../harness/cli.ts";
 import type { CacheScope } from "../../storage/paths.ts";
-import { formatAnalyzeHuman, formatEnrichHuman } from "../format.ts";
+import { formatAnalyzeHuman, formatEnrichHuman, formatHierarchyHuman } from "../format.ts";
 import { createProgressReporter, type ProgressMode } from "../progress.ts";
 import {
   workflowAnalyze,
@@ -197,7 +197,11 @@ export const analyzeCommand = defineCommand({
                     nextActions: res.nextActions,
                   }
                 : res;
-        emitSuccess(args, payload, () => formatAnalyzeHuman(res.analysis, res.savedTo));
+        emitSuccess(args, payload, () =>
+          view === "hierarchy"
+            ? formatHierarchyHuman(res.analysis, res.savedTo)
+            : formatAnalyzeHuman(res.analysis, res.savedTo),
+        );
       } finally {
         reporter.finish();
       }
