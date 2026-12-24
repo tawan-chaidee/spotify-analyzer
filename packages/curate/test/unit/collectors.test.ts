@@ -132,6 +132,53 @@ test("normalizes Last.fm & MusicBrainz folksonomy tags and guards LRCLIB duratio
   assert.equal(isDurationCompatible(120_000, 125), true);
   assert.equal(isDurationCompatible(120_000, 240), false);
   assert.equal(isDurationCompatible(0, 240), true);
+
+  for (const collector of resolveCollectors("all")) {
+    assert.ok(collector.id.length > 0);
+    if (collector.scope === "tracks") {
+      assert.ok(
+        collector.labelOf?.({
+          position: 0,
+          trackId: "t1",
+          uri: "",
+          type: "track",
+          name: "Track Name",
+          durationMs: 0,
+          explicit: false,
+          discNumber: 0,
+          trackNumber: 0,
+          artistIds: [],
+          artists: ["Artist"],
+          albumId: "",
+          albumName: "",
+          albumType: "",
+          albumImageUrl: "",
+          albumUrl: "",
+          releaseDate: "",
+          releaseDatePrecision: "",
+          addedAt: "",
+          addedBy: "",
+          isrc: "",
+          isPlayable: null,
+          isLocal: false,
+          spotifyUrl: "",
+          availableMarketCount: 0,
+        }),
+      );
+    } else if (collector.scope === "albums") {
+      assert.ok(
+        collector.labelOf?.({
+          id: "a1",
+          name: "Album Name",
+          artist: "Artist",
+          type: "album",
+          releaseDate: "",
+        }),
+      );
+    } else {
+      assert.ok(collector.labelOf?.({ id: "ar1", name: "Artist Name", trackCount: 1 }));
+    }
+  }
 });
 
 test("resolves collector aliases and rejects unknown collectors", () => {

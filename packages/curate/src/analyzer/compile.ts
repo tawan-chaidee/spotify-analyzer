@@ -23,10 +23,8 @@ export function compilePlaylistAnalysis(
   playlist: PlaylistDocument,
   inputs: CompileInputs = {},
 ): AnalysisPack {
-  // 1. Silver: normalize entities, apply survivorship, sanitize untrusted strings
   const silver = buildSilverModel(playlist, inputs);
 
-  // 2. Gold track-level feature passes
   const gainCutoffs = computeGainCutoffs(
     silver.tracks.map((t) => t.gain).filter((g): g is number => g !== null),
   );
@@ -86,7 +84,6 @@ export function compilePlaylistAnalysis(
     };
   });
 
-  // 3. Gold quality gate & playlist-level marts
   const { conflicts, autoPatchedCount } = detectAndAutoPatchConflicts(analyzedItems);
   const globalMotifs = computeGlobalMotifs(lyricInputs).map((entry) => ({
     ...entry,

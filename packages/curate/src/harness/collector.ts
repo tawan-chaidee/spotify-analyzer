@@ -101,6 +101,18 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
     const group = byHost.get(task.collector.hostKey) || [];
     group.push(task);
     byHost.set(task.collector.hostKey, group);
+    params.onProgressEvent?.({
+      phase: "start",
+      collector: task.collector.id,
+      scope: task.collector.scope,
+      completed: 0,
+      total: task.entities.length,
+      hits: 0,
+      cached: 0,
+      errors: 0,
+      skipped: 0,
+      elapsedMs: Date.now() - startedAt,
+    });
   }
 
   const runHostGroup = async (
@@ -132,8 +144,6 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
           elapsedMs: Date.now() - startedAt,
         });
       };
-
-      emitEvent("start");
 
       if (collector.isEnabled && !collector.isEnabled()) {
         skipped = total;
@@ -215,13 +225,13 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
 
           const fetchedAt = new Date().toISOString();
           if (outcome.ok) {
-            hits += 1;
             await store.saveSource(key, {
               source: collector.id,
               fetchedAt,
               confidence: outcome.value.confidence,
               data: outcome.value.data as Record<string, unknown>,
             });
+            hits += 1;
           } else if (outcome.error.kind === "not_found") {
             await store.saveSource(key, {
               source: collector.id,

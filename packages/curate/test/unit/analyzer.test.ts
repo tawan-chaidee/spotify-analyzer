@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compilePlaylistAnalysis } from "../../src/analyzer/compile.ts";
+import { buildCatalogHierarchy } from "../../src/analyzer/gold/hierarchy.ts";
 import { extractLyricArc } from "../../src/analyzer/gold/lyrics.ts";
 import { computeGlobalMotifs, computePlaylistMotifs } from "../../src/analyzer/gold/motifs.ts";
+import { analyzePlaylistOrder } from "../../src/analyzer/gold/order.ts";
 import { ALL_STOPWORD_LISTS, MOTIF_STOPWORDS } from "../../src/analyzer/ref/stopwords.ts";
 import {
   extractSubgenres,
@@ -388,4 +390,130 @@ test("streams NDJSON progress events in json mode and applies artist-scoped cult
   });
   assert.deepEqual(analysis.artists["art-gir"]?.culturalTags, ["queer-anthem"]);
   assert.equal(analysis.artists["art-gir"]?.description, "Bedroom pop sapphic staple");
+
+  const barChunks: string[] = [];
+  const barReporter = createProgressReporter("bar", {
+    isTTY: true,
+    noColor: true,
+    write: (c) => barChunks.push(c),
+  });
+  barReporter.onEvent({
+    phase: "start",
+    collector: "lrclib",
+    scope: "tracks",
+    completed: 0,
+    total: 2,
+    hits: 0,
+    cached: 0,
+    errors: 0,
+    skipped: 0,
+    elapsedMs: 10,
+  });
+  barReporter.onEvent({
+    phase: "done",
+    collector: "lrclib",
+    scope: "tracks",
+    completed: 2,
+    total: 2,
+    hits: 2,
+    cached: 0,
+    errors: 0,
+    skipped: 0,
+    elapsedMs: 1200,
+  });
+  barReporter.onSummaryLine("ignored");
+  barReporter.finish();
+  assert.ok(barChunks.some((c) => c.includes("[####################]") && c.includes("1.2s")));
+
+  const noneChunks: string[] = [];
+  const noneReporter = createProgressReporter("none", { write: (c) => noneChunks.push(c) });
+  noneReporter.onEvent({
+    phase: "done",
+    collector: "lrclib",
+    scope: "tracks",
+    completed: 1,
+    total: 1,
+    hits: 1,
+    cached: 0,
+    errors: 0,
+    skipped: 0,
+    elapsedMs: 5,
+  });
+  noneReporter.onSummaryLine("ignored");
+  noneReporter.finish();
+  assert.equal(noneChunks.length, 0);
+});
+
+test("analyzePlaylistOrder detects artist blocks, jumps, and album streaks while hierarchy merges editions", () => {
+  const items = [
+    {
+      position: 0,
+      trackId: "t1",
+      name: "A",
+      artists: ["Band"],
+      year: 1997,
+      album: { id: "a1", name: "Album", type: "album", trackNumber: 1, label: "Label" },
+      tags: {},
+      audio: { bpm: 160, intensity: "loud" as const },
+      lyricArc: null,
+      refs: { spotifyUrl: "" },
+    },
+    {
+      position: 1,
+      trackId: "t2",
+      name: "B",
+      artists: ["Band"],
+      year: 1997,
+      album: { id: "a2", name: "Album (Deluxe)", type: "album", trackNumber: 2 },
+      tags: {},
+      audio: { bpm: 100, intensity: "soft" as const },
+      lyricArc: null,
+      refs: { spotifyUrl: "" },
+    },
+  ];
+  const order = analyzePlaylistOrder(items);
+  assert.equal(order.sameArtistTransitions, 1);
+  assert.equal(order.artistBlocks.length, 1);
+  assert.equal(order.intensityJumps.length, 1);
+  assert.equal(order.bpmJumps.length, 1);
+  assert.equal(order.albumOrderStreaks.length, 1);
+
+  const tree = buildCatalogHierarchy(
+    items,
+    { "art-1": { id: "art-1", name: "Band", trackCount: 2, tags: ["rock"], confidence: "high" } },
+    {
+      a1: {
+        id: "a1",
+        name: "Album",
+        artist: "Band",
+        type: "album",
+        releaseDate: "1997-01-01",
+        totalTracks: 10,
+        label: "Label",
+        genre: "Rock",
+        trackCount: 1,
+        refs: { spotifyUrl: "", appleMusicUrl: "", deezerUrl: "" },
+      },
+      a2: {
+        id: "a2",
+        name: "Album (Deluxe)",
+        artist: "Band",
+        type: "album",
+        releaseDate: "1997-01-01",
+        totalTracks: 12,
+        label: "",
+        genre: "",
+        subgenres: ["art-rock"],
+        culturalTags: ["Concept"],
+        description: "Deluxe edition",
+        extract: "Longer extract",
+        trackCount: 1,
+        refs: { spotifyUrl: "", appleMusicUrl: "", deezerUrl: "" },
+      },
+    },
+  );
+  assert.equal(tree.length, 1);
+  assert.equal(tree[0]?.albums.length, 1);
+  assert.deepEqual(tree[0]?.albums[0]?.albumIds, ["a1", "a2"]);
+  assert.deepEqual(tree[0]?.albums[0]?.subgenres, ["art-rock"]);
 });

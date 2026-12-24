@@ -42,7 +42,6 @@ export function createProgressReporter(
     };
   }
 
-  // Interactive live bar on stderr
   const noColor = opts.noColor ?? Boolean(process.env.NO_COLOR);
   const totals = new Map<string, { completed: number; total: number }>();
   let lastRenderAt = 0;
