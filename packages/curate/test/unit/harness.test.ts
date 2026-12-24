@@ -136,6 +136,36 @@ test("harness/collector + store: negative-caches not_found only and serializes c
       refresh: true,
     });
     assert.equal(budgeted.totalRequests, 2);
+
+    const rateLimited = defineCollector<{ id: string }, { ok?: boolean }, "items">({
+      id: "rl-host",
+      hostKey: "rl-host",
+      scope: "items",
+      provides: ["ok"],
+      rateLimitMs: 0,
+      concurrency: 1,
+      keyOf: (e) => e.id,
+      async fetch() {
+        return err({ kind: "rate_limited", status: 429, message: "Too Many Requests" });
+      },
+    });
+    const progressLines: string[] = [];
+    const breaker = await runCollectorsParallelByHost({
+      tasks: [
+        {
+          collector: rateLimited as never,
+          entities: [{ id: "r1" }, { id: "r2" }, { id: "r3" }, { id: "r4" }, { id: "r5" }],
+          store: itemStore,
+        },
+      ],
+      budget: 10,
+      refresh: true,
+      onProgress: (line) => progressLines.push(line),
+    });
+    assert.equal(breaker.runs[0].requests, 2);
+    assert.equal(breaker.runs[0].transientErrors, 2);
+    assert.equal(breaker.runs[0].skipped, 3);
+    assert.match(progressLines[0] || "", /rate-limit breaker open/);
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }

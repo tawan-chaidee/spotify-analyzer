@@ -1,13 +1,19 @@
 import { defineCommand } from "citty";
 import { emitSuccess } from "../../harness/cli.ts";
 import type { CacheScope } from "../../storage/paths.ts";
-import { formatAnalyzeHuman, formatEnrichHuman, formatHierarchyHuman } from "../format.ts";
+import {
+  formatAnalyzeHuman,
+  formatCompactAnalyzeHuman,
+  formatEnrichHuman,
+  formatHierarchyHuman,
+} from "../format.ts";
 import { createProgressReporter, type ProgressMode } from "../progress.ts";
 import {
   workflowAnalyze,
   workflowCacheClear,
   workflowEnrich,
   workflowPatch,
+  workflowPatchBatch,
 } from "../workflows/index.ts";
 import {
   commonOutputArgs,
@@ -131,7 +137,8 @@ export const analyzeCommand = defineCommand({
     quiet: { type: "boolean", alias: "q", description: "Silence stderr progress output" },
     view: {
       type: "string",
-      description: "JSON payload view: full | summary | hierarchy | conflicts (default: full)",
+      description:
+        "JSON payload view: compact | full | summary | hierarchy | conflicts (default: compact)",
     },
   },
   async run({ args }) {
@@ -161,46 +168,89 @@ export const analyzeCommand = defineCommand({
         const view = parseEnumFlag(
           args.view,
           "--view",
-          ["full", "summary", "hierarchy", "conflicts"] as const,
-          "full",
+          ["compact", "full", "summary", "hierarchy", "conflicts"] as const,
+          "compact",
         );
+        const fileRefs = {
+          ...(res.savedTo ? { savedTo: res.savedTo } : {}),
+          ...(res.snapshotPath ? { snapshotPath: res.snapshotPath } : {}),
+          ...(res.analysisPath ? { analysisPath: res.analysisPath } : {}),
+        };
         const payload =
-          view === "conflicts"
+          view === "compact"
             ? {
                 playlist: res.analysis.playlist,
                 manifest: res.analysis.manifest,
-                conflicts: res.analysis.conflicts,
-                ...(res.savedTo ? { savedTo: res.savedTo } : {}),
+                stats: res.analysis.stats,
+                globalMotifs: res.analysis.globalMotifs,
+                orderAnalysis: res.analysis.orderAnalysis,
+                tracks: res.analysis.items.map((item) => {
+                  const tags = [
+                    ...new Set([
+                      ...(item.tags.patch || []),
+                      ...(item.tags.track ? [item.tags.track] : []),
+                      ...(item.tags.album ? [item.tags.album] : []),
+                      ...(item.tags.artist || []),
+                    ]),
+                  ];
+                  return {
+                    position: item.position,
+                    trackId: item.trackId,
+                    name: item.name,
+                    artist: item.artists[0] || "",
+                    ...(item.artistIds?.[0] ? { artistId: item.artistIds[0] } : {}),
+                    year: item.year,
+                    ...(item.audio?.bpm ? { bpm: Math.round(item.audio.bpm) } : {}),
+                    ...(item.audio?.intensity ? { intensity: item.audio.intensity } : {}),
+                    tags: tags.slice(0, 3),
+                    motifs: (item.motifs || []).slice(0, 3),
+                  };
+                }),
+                conflicts: res.analysis.conflicts.filter((c) => !c.autoPatched),
+                ...fileRefs,
                 nextActions: res.nextActions,
               }
-            : view === "summary"
+            : view === "conflicts"
               ? {
                   playlist: res.analysis.playlist,
                   manifest: res.analysis.manifest,
-                  stats: res.analysis.stats,
-                  globalMotifs: res.analysis.globalMotifs,
-                  orderAnalysis: res.analysis.orderAnalysis,
                   conflicts: res.analysis.conflicts,
-                  ...(res.savedTo ? { savedTo: res.savedTo } : {}),
+                  ...fileRefs,
                   nextActions: res.nextActions,
                 }
-              : view === "hierarchy"
+              : view === "summary"
                 ? {
                     playlist: res.analysis.playlist,
                     manifest: res.analysis.manifest,
                     stats: res.analysis.stats,
                     globalMotifs: res.analysis.globalMotifs,
                     orderAnalysis: res.analysis.orderAnalysis,
-                    hierarchy: res.analysis.hierarchy,
                     conflicts: res.analysis.conflicts,
-                    ...(res.savedTo ? { savedTo: res.savedTo } : {}),
+                    ...fileRefs,
                     nextActions: res.nextActions,
                   }
-                : res;
+                : view === "hierarchy"
+                  ? {
+                      playlist: res.analysis.playlist,
+                      manifest: res.analysis.manifest,
+                      stats: res.analysis.stats,
+                      globalMotifs: res.analysis.globalMotifs,
+                      orderAnalysis: res.analysis.orderAnalysis,
+                      hierarchy: res.analysis.hierarchy,
+                      conflicts: res.analysis.conflicts,
+                      ...fileRefs,
+                      nextActions: res.nextActions,
+                    }
+                  : res;
         emitSuccess(args, payload, () =>
           view === "hierarchy"
             ? formatHierarchyHuman(res.analysis, res.savedTo)
-            : formatAnalyzeHuman(res.analysis, res.savedTo),
+            : view === "compact"
+              ? formatCompactAnalyzeHuman(res.analysis, {
+                  ...fileRefs,
+                  nextActions: res.nextActions,
+                })
+              : formatAnalyzeHuman(res.analysis, res.savedTo),
         );
       } finally {
         reporter.finish();
@@ -216,7 +266,11 @@ export const patchCommand = defineCommand({
   },
   args: {
     ...commonOutputArgs,
-    trackId: { type: "positional", required: true, description: "Spotify track/artist/album ID" },
+    trackId: { type: "positional", required: false, description: "Spotify track/artist/album ID" },
+    from: {
+      type: "string",
+      description: "Batch patch JSON array or NDJSON file path (or `-` for stdin)",
+    },
     scope: {
       type: "string",
       description: "Entity scope: track | artist | album (default: track)",
@@ -239,12 +293,21 @@ export const patchCommand = defineCommand({
         ["track", "artist", "album"] as const,
         "track",
       );
+      const source = parseEnumFlag(args.by, "--by", ["user", "llm"] as const, "user");
+      if (args.from) {
+        const res = await workflowPatchBatch({
+          fromPath: String(args.from),
+          defaultScope: scope,
+          defaultSource: source,
+        });
+        emitSuccess(args, res, () => `Saved ${res.count} patch(es).`);
+        return;
+      }
       const tags = args.tags ? parseCsvList(args.tags) : undefined;
       const culturalTags = args["cultural-tags"] ? parseCsvList(args["cultural-tags"]) : undefined;
       const year = parseIntFlag(args.year, "--year", { min: 1900, max: 2100 });
-      const source = parseEnumFlag(args.by, "--by", ["user", "llm"] as const, "user");
       const res = await workflowPatch({
-        trackId: String(args.trackId),
+        trackId: String(args.trackId || ""),
         scope,
         tags,
         culturalTags,

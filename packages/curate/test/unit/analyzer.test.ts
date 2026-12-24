@@ -14,9 +14,11 @@ import {
 } from "../../src/analyzer/ref/taxonomy.ts";
 import {
   formatAnalyzeHuman,
+  formatCompactAnalyzeHuman,
   formatEnrichHuman,
   formatHierarchyHuman,
   formatInspectHuman,
+  formatOrderDiffHuman,
   formatPlaylistsHuman,
   formatRemoveTracksDryRunHuman,
   formatReorderAppliedHuman,
@@ -24,6 +26,8 @@ import {
 } from "../../src/app/format.ts";
 import { createProgressReporter } from "../../src/app/progress.ts";
 import {
+  assertConfirmToken,
+  computeConfirmToken,
   isReadOnlyTarget,
   normalizePlaylistTarget,
   normalizeTrackUri,
@@ -560,6 +564,17 @@ test("analyzePlaylistOrder detects artist blocks, jumps, and album streaks while
     }),
   );
   assert.ok(formatAnalyzeHuman(samplePack).includes("Playlist: Human View"));
+  assert.ok(
+    formatCompactAnalyzeHuman(samplePack, {
+      snapshotPath: "/tmp/s.json",
+      nextActions: ["spotify-curate reorder pl-h"],
+    }).includes("Tracks (pos | id"),
+  );
+  assert.ok(
+    formatOrderDiffHuman(samplePack.orderAnalysis, samplePack.orderAnalysis).includes(
+      "Order diff:",
+    ),
+  );
   assert.ok(formatHierarchyHuman(samplePack).includes("Band (1t)"));
   assert.ok(
     formatPlaylistsHuman([
@@ -645,5 +660,18 @@ test("analyzePlaylistOrder detects artist blocks, jumps, and album streaks while
   assert.equal(
     normalizeTrackUri("https://open.spotify.com/track/10nyNJ6zNy2YVYLrcwLccB"),
     "spotify:track:10nyNJ6zNy2YVYLrcwLccB",
+  );
+  const token = computeConfirmToken("reorder", "pl-h", "snap-h", [0, 1]);
+  assert.equal(token.length, 12);
+  assert.doesNotThrow(() =>
+    assertConfirmToken({ expected: token, provided: token, dryRunCommand: "dry" }),
+  );
+  assert.throws(
+    () => assertConfirmToken({ expected: token, dryRunCommand: "dry" }),
+    /Missing `--confirm/,
+  );
+  assert.throws(
+    () => assertConfirmToken({ expected: token, provided: "wrong", dryRunCommand: "dry" }),
+    /does not match/,
   );
 });

@@ -109,12 +109,22 @@ export const PlaylistDocumentSchema = z
 
 export type PlaylistDocument = z.output<typeof PlaylistDocumentSchema>;
 
-export const ReorderPlanSchema = z.object({
-  schemaVersion: z.literal(1),
-  playlistId: z.string().min(1),
-  baseSnapshotId: z.string().min(1),
-  desiredOrder: z.array(z.number().int().nonnegative()),
-});
+export const ReorderPlanSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    playlistId: z.string().min(1),
+    baseSnapshotId: z.string().min(1).optional(),
+    desiredOrder: z.array(z.number().int().nonnegative()).optional(),
+    desiredTrackIds: z.array(z.string().min(1)).optional(),
+  })
+  .superRefine((plan, ctx) => {
+    if (!plan.desiredOrder && !plan.desiredTrackIds) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Reorder plan must provide either desiredOrder or desiredTrackIds.",
+      });
+    }
+  });
 
 export type ReorderPlan = z.output<typeof ReorderPlanSchema>;
 
@@ -201,6 +211,8 @@ export const ConflictSchema = z.object({
   position: z.number().int().nonnegative(),
   trackName: z.string(),
   artist: z.string(),
+  artistId: z.string().optional(),
+  albumId: z.string().optional(),
   kind: z.enum(["tag-conflict", "missing-tags", "missing-lyrics"]),
   detail: z.string(),
   autoPatched: z.boolean().default(false),
@@ -219,6 +231,7 @@ export interface AnalyzedTrack {
   trackId: string;
   name: string;
   artists: string[];
+  artistIds?: string[];
   year: number | null;
   album: {
     id: string;

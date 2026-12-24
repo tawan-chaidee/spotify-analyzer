@@ -48,6 +48,12 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
 
   for (const item of items) {
     const primaryArtist = item.artists[0] || "Unknown artist";
+    const primaryArtistId = item.artistIds?.[0] || undefined;
+    const albumId = item.album?.id || undefined;
+    const entityRefs = {
+      ...(primaryArtistId ? { artistId: primaryArtistId } : {}),
+      ...(albumId ? { albumId } : {}),
+    };
 
     if (!hasAnyTag(item)) {
       const labelHint = inferTagFromLabel(item.album?.label);
@@ -65,6 +71,7 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
           position: item.position,
           trackName: item.name,
           artist: primaryArtist,
+          ...entityRefs,
           kind: "missing-tags",
           detail: `Auto-inferred "${inferred}" from ${labelHint ? `label (${item.album?.label})` : "sibling tracks"}.`,
           autoPatched: true,
@@ -75,6 +82,7 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
           position: item.position,
           trackName: item.name,
           artist: primaryArtist,
+          ...entityRefs,
           kind: "missing-tags",
           detail: "No genre/scene tags found from collectors or label.",
           autoPatched: false,
@@ -86,6 +94,7 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
         position: item.position,
         trackName: item.name,
         artist: primaryArtist,
+        ...entityRefs,
         kind: "tag-conflict",
         detail: `Track tag "${item.tags.track}" conflicts with album tag "${item.tags.album}".`,
         autoPatched: false,
@@ -98,6 +107,7 @@ export function detectAndAutoPatchConflicts(items: AnalyzedTrack[]): {
         position: item.position,
         trackName: item.name,
         artist: primaryArtist,
+        ...entityRefs,
         kind: "missing-lyrics",
         detail: "No lyrics or summary available.",
         autoPatched: false,

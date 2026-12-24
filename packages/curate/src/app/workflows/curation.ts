@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { compilePlaylistAnalysis } from "../../analyzer/compile.ts";
 import { resolveCollectors } from "../../collectors/registry.ts";
 import type { AlbumEntity, ArtistEntity } from "../../collectors/types.ts";
@@ -16,7 +18,12 @@ import {
 } from "../../schemas.ts";
 import type { CacheScope } from "../../storage/paths.ts";
 import { createMusicRepository, type MusicRepository } from "../../storage/repository.ts";
-import { writeJsonFile } from "../../storage/snapshots.ts";
+import {
+  defaultAnalysisPath,
+  defaultSnapshotPath,
+  readJsonFile,
+  writeJsonFile,
+} from "../../storage/snapshots.ts";
 import { CliError, EXIT_CODES } from "../errors.ts";
 import { resolveTarget } from "./shared.ts";
 
@@ -138,6 +145,8 @@ export async function workflowAnalyze(params: {
 }): Promise<{
   analysis: AnalysisPack;
   savedTo?: string;
+  snapshotPath?: string;
+  analysisPath?: string;
   nextActions: string[];
 }> {
   const repo = params.repo ?? createMusicRepository();
@@ -173,18 +182,46 @@ export async function workflowAnalyze(params: {
     patches,
   });
 
-  const savedTo = params.outputPath ? await writeJsonFile(params.outputPath, analysis) : undefined;
+  const snapshotPath =
+    params.enrich && !params.sourcePath
+      ? await writeJsonFile(defaultSnapshotPath(playlist.playlist.id), playlist)
+      : params.sourcePath;
+  const analysisPath = params.outputPath
+    ? await writeJsonFile(params.outputPath, analysis)
+    : params.enrich
+      ? await writeJsonFile(defaultAnalysisPath(playlist.playlist.id), analysis)
+      : undefined;
+  const savedTo = params.outputPath ? analysisPath : undefined;
 
   const nextActions: string[] = [];
-  if (analysis.manifest.unresolvedConflicts > 0) {
+  const unresolvedArtistTags = new Map<string, string>();
+  for (const conflict of analysis.conflicts) {
+    if (conflict.autoPatched || conflict.kind === "missing-lyrics") continue;
+    if (conflict.artistId && !unresolvedArtistTags.has(conflict.artistId)) {
+      unresolvedArtistTags.set(conflict.artistId, conflict.artist);
+    }
+  }
+  for (const [artistId, artistName] of [...unresolvedArtistTags.entries()].slice(0, 3)) {
+    nextActions.push(
+      `spotify-curate patch ${artistId} --scope artist --tags <tag1,tag2> --reason "Resolve tags for ${artistName}"`,
+    );
+  }
+  if (analysis.manifest.unresolvedConflicts > 0 && unresolvedArtistTags.size === 0) {
     nextActions.push("spotify-curate patch <TRACK_ID> --tags <tag1,tag2> --reason <text>");
   }
+  const sourceFlag = snapshotPath ? ` --source ${snapshotPath}` : "";
   nextActions.push(
-    "spotify-curate create-playlist --name <NAME> --source <SNAPSHOT> --order <PLAN>",
-    `spotify-curate reorder ${playlist.playlist.id} --order <PLAN> --view final`,
+    `spotify-curate reorder ${playlist.playlist.id}${sourceFlag} --order <PLAN> --view final`,
+    `spotify-curate create-playlist --name <NAME> --source ${snapshotPath || "<SNAPSHOT>"} --order <PLAN>`,
   );
 
-  return { analysis, ...(savedTo ? { savedTo } : {}), nextActions };
+  return {
+    analysis,
+    ...(savedTo ? { savedTo } : {}),
+    ...(snapshotPath ? { snapshotPath } : {}),
+    ...(analysisPath ? { analysisPath } : {}),
+    nextActions,
+  };
 }
 
 export async function workflowPatch(params: {
@@ -223,4 +260,70 @@ export async function workflowPatch(params: {
   });
   await repo.patches.save(storageKey, merged);
   return { patch: merged };
+}
+
+interface BatchPatchEntry {
+  trackId?: string;
+  id?: string;
+  scope?: "track" | "artist" | "album";
+  tags?: string[];
+  culturalTags?: string[];
+  year?: number;
+  summary?: string;
+  reason?: string;
+  source?: "user" | "llm";
+}
+
+async function readPatchBatchInput(fromPath: string): Promise<BatchPatchEntry[]> {
+  if (fromPath !== "-") {
+    const raw = (await readFile(resolve(fromPath), "utf8")).trim();
+    if (!raw) return [];
+    if (raw.startsWith("[")) {
+      return (await readJsonFile<BatchPatchEntry[]>(fromPath)) || [];
+    }
+    return raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as BatchPatchEntry);
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  }
+  const text = Buffer.concat(chunks).toString("utf8").trim();
+  if (!text) return [];
+  if (text.startsWith("[")) return JSON.parse(text) as BatchPatchEntry[];
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as BatchPatchEntry);
+}
+
+export async function workflowPatchBatch(params: {
+  fromPath: string;
+  defaultScope?: "track" | "artist" | "album";
+  defaultSource?: "user" | "llm";
+  repo?: MusicRepository;
+}): Promise<{ count: number; patches: TrackPatch[] }> {
+  const entries = await readPatchBatchInput(params.fromPath);
+  const repo = params.repo ?? createMusicRepository();
+  const patches: TrackPatch[] = [];
+  for (const entry of entries) {
+    const entityId = entry.trackId || entry.id || "";
+    const { patch } = await workflowPatch({
+      trackId: entityId,
+      scope: entry.scope || params.defaultScope || "track",
+      tags: entry.tags,
+      culturalTags: entry.culturalTags,
+      year: entry.year,
+      summary: entry.summary,
+      reason: entry.reason,
+      source: entry.source || params.defaultSource || "user",
+      repo,
+    });
+    patches.push(patch);
+  }
+  return { count: patches.length, patches };
 }

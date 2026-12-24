@@ -1,8 +1,47 @@
+import { createHash } from "node:crypto";
 import type { PlaylistDocument } from "../../schemas.ts";
 import { inspectSpotifyTarget, reorderPlaylistItems } from "../../spotify/client.ts";
 import type { MovementPlan } from "../../spotify/reorder.ts";
 import { loadPlaylistSnapshot } from "../../storage/snapshots.ts";
 import { CliError, EXIT_CODES } from "../errors.ts";
+
+export function computeConfirmToken(
+  op: string,
+  playlistId: string,
+  snapshotId: string,
+  payload: unknown,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify({ op, playlistId, snapshotId, payload }))
+    .digest("hex")
+    .slice(0, 12);
+}
+
+export function assertConfirmToken(params: {
+  expected: string;
+  provided?: string;
+  dryRunCommand: string;
+}): void {
+  if (!params.provided) {
+    throw new CliError({
+      code: "CONFIRM_TOKEN_REQUIRED",
+      message:
+        "Missing `--confirm <token>`. Run the dry-run first and pass its confirmation token with `--yes`.",
+      exitCode: EXIT_CODES.VALIDATION,
+      fixCommand: params.dryRunCommand,
+      details: { expectedToken: params.expected },
+    });
+  }
+  if (params.provided !== params.expected) {
+    throw new CliError({
+      code: "CONFIRM_TOKEN_MISMATCH",
+      message: "Confirmation token does not match the current playlist state and operation.",
+      exitCode: EXIT_CODES.CONFLICT,
+      fixCommand: params.dryRunCommand,
+      details: { providedToken: params.provided, expectedToken: params.expected },
+    });
+  }
+}
 
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;

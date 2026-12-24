@@ -1,5 +1,5 @@
 import type { CollectorRunSummary } from "../harness/collector.ts";
-import type { AnalysisPack, PlaylistDocument } from "../schemas.ts";
+import type { AnalysisPack, OrderAnalysis, PlaylistDocument } from "../schemas.ts";
 import type { UserPlaylistSummary } from "../spotify/client.ts";
 import type { DescribedMove } from "../spotify/reorder.ts";
 import type { CacheScope } from "../storage/paths.ts";
@@ -118,6 +118,53 @@ export function formatHierarchyHuman(analysis: AnalysisPack, savedTo?: string): 
   return lines.join("\n");
 }
 
+export function formatCompactAnalyzeHuman(
+  analysis: AnalysisPack,
+  meta?: { savedTo?: string; snapshotPath?: string; analysisPath?: string; nextActions?: string[] },
+): string {
+  const header = formatAnalyzeHuman(analysis, meta?.savedTo);
+  const tracks = analysis.items.map((item) => {
+    const tags = [
+      ...(item.tags.patch || []),
+      ...(item.tags.track ? [item.tags.track] : []),
+      ...(item.tags.album ? [item.tags.album] : []),
+      ...(item.tags.artist || []),
+    ];
+    const uniqueTags = [...new Set(tags)].slice(0, 3).join(",");
+    const motifs = (item.motifs || []).slice(0, 3).join(",");
+    const bpm = item.audio?.bpm ? `${Math.round(item.audio.bpm)}bpm` : "-";
+    const intensity = item.audio?.intensity || "-";
+    const year = item.year || "-";
+    return `${String(item.position + 1).padStart(2, "0")} | ${item.trackId} | ${item.artists[0] || "?"} — ${item.name} | ${year} | ${bpm} | ${intensity} | ${uniqueTags || "-"} | ${motifs || "-"}`;
+  });
+  const lines = [
+    header,
+    "",
+    "Tracks (pos | id | artist — title | year | bpm | energy | tags | motifs):",
+    ...tracks,
+  ];
+  if (meta?.snapshotPath) lines.push("", `Snapshot: ${meta.snapshotPath}`);
+  if (meta?.analysisPath && meta.analysisPath !== meta.savedTo) {
+    lines.push(`Analysis: ${meta.analysisPath}`);
+  }
+  if (meta?.nextActions?.length) {
+    lines.push("", "Next:", ...meta.nextActions.map((cmd) => `  ${cmd}`));
+  }
+  return lines.join("\n");
+}
+
+export function formatOrderDiffHuman(before: OrderAnalysis, after: OrderAnalysis): string {
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  return [
+    `Order diff:`,
+    `  clumping: ${pct(before.clumpingRatio)} -> ${pct(after.clumpingRatio)}`,
+    `  artist blocks: ${before.artistBlocks.length} -> ${after.artistBlocks.length}`,
+    `  intensity jumps: ${before.intensityJumps.length} -> ${after.intensityJumps.length}`,
+    `  BPM jumps: ${before.bpmJumps.length} -> ${after.bpmJumps.length}`,
+    `  album streaks: ${before.albumOrderStreaks.length} -> ${after.albumOrderStreaks.length}`,
+  ].join("\n");
+}
+
 export function formatReorderDryRunHuman(params: {
   playlistName: string;
   playlistId: string;
@@ -131,11 +178,21 @@ export function formatReorderDryRunHuman(params: {
     name: string;
     artists: string[];
   }>;
+  orderDiff?: { before: OrderAnalysis; after: OrderAnalysis };
+  confirmToken?: string;
 }): string {
   const header = [
     `Dry run for ${params.playlistName} (${params.playlistId})`,
     `Snapshot: ${params.snapshotId}`,
     `Planned block/item moves: ${params.moveCount}`,
+    ...(params.orderDiff
+      ? [formatOrderDiffHuman(params.orderDiff.before, params.orderDiff.after)]
+      : []),
+    ...(params.confirmToken
+      ? [
+          `Confirm token: ${params.confirmToken} (pass --yes --confirm ${params.confirmToken} to apply)`,
+        ]
+      : []),
     "",
   ];
   if (params.view === "final") {
@@ -179,6 +236,7 @@ export function formatRemoveTracksDryRunHuman(res: {
   playlistName: string;
   playlistId: string;
   removeCount: number;
+  confirmToken?: string;
   tracksToRemove: Array<{
     position: number;
     trackId: string;
@@ -191,6 +249,8 @@ export function formatRemoveTracksDryRunHuman(res: {
     ...res.tracksToRemove.map(
       (t) => `  #${t.position + 1} ${t.name} — ${t.artists.join(", ")} (${t.trackId})`,
     ),
-    "Pass --yes to delete.",
+    res.confirmToken
+      ? `Pass --yes --confirm ${res.confirmToken} to delete.`
+      : "Pass --yes to delete.",
   ].join("\n");
 }
