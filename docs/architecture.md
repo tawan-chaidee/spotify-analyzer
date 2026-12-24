@@ -1,6 +1,6 @@
 # Architecture
 
-Last verified: 2026-12-19 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
+Last verified: 2026-12-25 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
 
 ## Monorepo & Shared Core
 
@@ -10,7 +10,7 @@ The repository is an npm workspaces monorepo with three packages:
 | --- | --- | --- |
 | `packages/core` (`@spotify-suite/core`) | Browser + Node 22+ | Web Crypto PKCE helpers, Spotify URL constants, and `createSpotifyHttp` transport |
 | `apps/web` (`@spotify-suite/web`) | Browser (Cloudflare Workers static assets) | Production Svelte 5 listening & playlist explorer |
-| `packages/curate` (`spotify-curate`) | Node 22+ CLI + Agent Skill | Experimental AI-agent playlist curation CLI & deterministic harness ([architecture](../packages/curate/docs/system-architecture.md)) |
+| `packages/curate` (`spotify-curate` / `music-curator`) | Node 22+ CLI + Agent Skill | Local-first, agent-ready playlist analysis & rollback-safe curation harness ([architecture](../packages/curate/docs/system-architecture.md)) |
 
 ## Web System Context (`apps/web`)
 
