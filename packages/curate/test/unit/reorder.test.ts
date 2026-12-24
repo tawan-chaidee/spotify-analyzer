@@ -151,7 +151,6 @@ test("supports desiredTrackIds and rejects invalid permutations", () => {
   const plan = ReorderPlanSchema.parse({
     schemaVersion: 1,
     playlistId: "pl-ids",
-    baseSnapshotId: "snap-1",
     desiredTrackIds: ["c", "a", "b"],
   });
   const movement = createMovementPlan(playlist, plan);

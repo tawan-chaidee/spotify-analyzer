@@ -146,6 +146,20 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
       "spotify:track:trk-mystery",
     ]);
 
+    const cloneDry = await runCli(
+      ["create-playlist", "--name", "Exact Clone", "--source", snapshotPath],
+      sandbox.env,
+    );
+    assert.equal(cloneDry.status, 0);
+    assert.equal(JSON.parse(cloneDry.stdout).totalTracks, 3);
+
+    const scratchDry = await runCli(
+      ["create-playlist", "--name", "From Scratch", "--tracks", "trk-opening,trk-middle"],
+      sandbox.env,
+    );
+    assert.equal(scratchDry.status, 0);
+    assert.equal(JSON.parse(scratchDry.stdout).totalTracks, 2);
+
     const reorderDry = await runCli(["reorder", "pl-demo", "--order", planPath], sandbox.env);
     assert.equal(reorderDry.status, 0);
     const reorderDryJson = JSON.parse(reorderDry.stdout);

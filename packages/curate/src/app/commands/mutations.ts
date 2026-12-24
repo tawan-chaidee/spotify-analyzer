@@ -26,14 +26,23 @@ import {
 export const createPlaylistCommand = defineCommand({
   meta: {
     name: "create-playlist",
-    description: "Create a new private Spotify playlist from a snapshot and plan",
+    description:
+      "Create a new private Spotify playlist from a snapshot (optional plan) or track IDs",
   },
   args: {
     ...commonOutputArgs,
     name: { type: "string", required: true, description: "New playlist name" },
     description: { type: "string", description: "Optional playlist description" },
-    source: { type: "string", alias: "s", required: true, description: "Source snapshot JSON" },
-    order: { type: "string", required: true, description: "Reorder plan JSON" },
+    source: {
+      type: "string",
+      alias: "s",
+      description: "Source snapshot JSON (clones order if --order omitted)",
+    },
+    order: { type: "string", description: "Optional reorder plan JSON" },
+    tracks: {
+      type: "string",
+      description: "Comma-separated Spotify track IDs, URLs, or URIs (build from scratch)",
+    },
     confirm: {
       type: "string",
       description: "Confirmation token returned by dry-run (required with --yes)",
@@ -45,8 +54,9 @@ export const createPlaylistCommand = defineCommand({
       const res = await workflowCreatePlaylist({
         name: String(args.name),
         description: args.description,
-        sourcePath: String(args.source),
-        orderPath: String(args.order),
+        sourcePath: args.source,
+        orderPath: args.order,
+        tracks: args.tracks ? parseCsvList(args.tracks) : undefined,
         yes: Boolean(args.yes),
         confirm: args.confirm,
       });

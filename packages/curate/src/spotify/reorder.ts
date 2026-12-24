@@ -134,7 +134,7 @@ export function createMovementPlan(
   if (playlist.playlist.id !== reorderPlan.playlistId) {
     throw new Error("Reorder plan targets a different playlist.");
   }
-  if (playlist.playlist.snapshotId !== reorderPlan.baseSnapshotId) {
+  if (reorderPlan.baseSnapshotId && playlist.playlist.snapshotId !== reorderPlan.baseSnapshotId) {
     throw new Error("Playlist changed after the reorder plan was created. Inspect it again.");
   }
 

@@ -1,5 +1,6 @@
+import { computeGainCutoffs, deriveIntensity } from "../../analyzer/gold/intensity.ts";
 import { analyzePlaylistOrder } from "../../analyzer/gold/order.ts";
-import type { AnalyzedTrack, PlaylistDocument } from "../../schemas.ts";
+import type { AnalyzedTrack, CachedEntity, PlaylistDocument } from "../../schemas.ts";
 import {
   addPlaylistTracks,
   createPrivatePlaylist,
@@ -9,6 +10,7 @@ import {
   updatePlaylistDetails,
 } from "../../spotify/client.ts";
 import { buildRestorePlan, createMovementPlan, describeMoves } from "../../spotify/reorder.ts";
+import { createMusicRepository } from "../../storage/repository.ts";
 import {
   loadPlaylistSnapshot,
   loadReorderPlan,
@@ -25,10 +27,34 @@ import {
   shellQuote,
 } from "./shared.ts";
 
-function snapshotOrderMetrics(playlist: PlaylistDocument, orderPositions: number[]) {
+function snapshotOrderMetrics(
+  playlist: PlaylistDocument,
+  orderPositions: number[],
+  cachedTracks: Record<string, CachedEntity | null> = {},
+) {
   const byPos = new Map(playlist.items.map((i) => [i.position, i]));
+  const gains: number[] = [];
+  const audioByTrack = new Map<string, { bpm?: number; gain?: number }>();
+  for (const item of playlist.items) {
+    const deezer = cachedTracks[item.trackId]?.sources?.["deezer-track"]?.data as
+      | { bpm?: unknown; gain?: unknown }
+      | undefined;
+    const bpm = typeof deezer?.bpm === "number" && deezer.bpm > 0 ? deezer.bpm : undefined;
+    const gain = typeof deezer?.gain === "number" ? deezer.gain : undefined;
+    if (gain !== undefined) gains.push(gain);
+    if (bpm !== undefined || gain !== undefined) {
+      audioByTrack.set(item.trackId, { bpm, gain });
+    }
+  }
+  const cutoffs = computeGainCutoffs(gains);
+
   const items: AnalyzedTrack[] = orderPositions.map((pos, index) => {
     const item = byPos.get(pos);
+    const rawAudio = item?.trackId ? audioByTrack.get(item.trackId) : undefined;
+    const intensity = rawAudio?.gain !== undefined ? deriveIntensity(rawAudio.gain, cutoffs) : null;
+    const audio: AnalyzedTrack["audio"] = {};
+    if (rawAudio?.bpm !== undefined) audio.bpm = rawAudio.bpm;
+    if (intensity !== null) audio.intensity = intensity;
     return {
       position: index,
       trackId: item?.trackId || "",
@@ -44,6 +70,7 @@ function snapshotOrderMetrics(playlist: PlaylistDocument, orderPositions: number
           }
         : null,
       tags: {},
+      ...(Object.keys(audio).length > 0 ? { audio } : {}),
       lyricArc: null,
       refs: { spotifyUrl: item?.spotifyUrl || "" },
     };
@@ -54,33 +81,66 @@ function snapshotOrderMetrics(playlist: PlaylistDocument, orderPositions: number
 export async function workflowCreatePlaylist(params: {
   name: string;
   description?: string;
-  sourcePath: string;
-  orderPath: string;
+  sourcePath?: string;
+  orderPath?: string;
+  tracks?: string[];
   yes: boolean;
   confirm?: string;
 }) {
-  const playlist = await loadPlaylistSnapshot(params.sourcePath);
-  const plan = await loadReorderPlan(params.orderPath);
-  const movement = createMovementPlan(playlist, plan);
-  const byPos = new Map(playlist.items.map((i) => [i.position, i]));
-  const ordered = movement.desiredOrder.map((pos) => byPos.get(pos));
-  const uris = ordered.map((item) => item?.uri || "").filter(Boolean);
-
-  if (uris.length !== ordered.length) {
+  if (!params.sourcePath && !params.tracks?.length) {
     throw new CliError({
-      code: "MISSING_TRACK_URIS",
-      message: "Source snapshot is missing track URIs required to create a playlist.",
+      code: "MISSING_SOURCE",
+      message:
+        "Provide either `--source <SNAPSHOT>` (optional `--order <PLAN>`) or `--tracks <IDS>`.",
       exitCode: EXIT_CODES.VALIDATION,
     });
   }
 
-  const confirmToken = computeConfirmToken(
-    "create-playlist",
-    playlist.playlist.id,
-    playlist.playlist.snapshotId,
-    { name: params.name, description: params.description || "", uris },
-  );
-  const dryRunCommand = `spotify-curate create-playlist --name ${shellQuote(params.name)} --source ${shellQuote(params.sourcePath)} --order ${shellQuote(params.orderPath)}`;
+  let uris: string[];
+  let scopeId = "tracks";
+  let snapshotId = "custom";
+  let sourceFlags: string;
+
+  if (params.tracks?.length) {
+    uris = params.tracks.map(normalizeTrackUri).filter(Boolean);
+    sourceFlags = `--tracks ${shellQuote(uris.join(","))}`;
+  } else {
+    const playlist = await loadPlaylistSnapshot(String(params.sourcePath));
+    scopeId = playlist.playlist.id;
+    snapshotId = playlist.playlist.snapshotId;
+    if (params.orderPath) {
+      const plan = await loadReorderPlan(params.orderPath);
+      const movement = createMovementPlan(playlist, plan);
+      const byPos = new Map(playlist.items.map((i) => [i.position, i]));
+      const ordered = movement.desiredOrder.map((pos) => byPos.get(pos));
+      uris = ordered.map((item) => item?.uri || "").filter(Boolean);
+      if (uris.length !== ordered.length) {
+        throw new CliError({
+          code: "MISSING_TRACK_URIS",
+          message: "Source snapshot is missing track URIs required to create a playlist.",
+          exitCode: EXIT_CODES.VALIDATION,
+        });
+      }
+      sourceFlags = `--source ${shellQuote(String(params.sourcePath))} --order ${shellQuote(params.orderPath)}`;
+    } else {
+      uris = playlist.items.map((item) => item.uri).filter(Boolean);
+      if (uris.length !== playlist.items.length) {
+        throw new CliError({
+          code: "MISSING_TRACK_URIS",
+          message: "Source snapshot is missing track URIs required to create a playlist.",
+          exitCode: EXIT_CODES.VALIDATION,
+        });
+      }
+      sourceFlags = `--source ${shellQuote(String(params.sourcePath))}`;
+    }
+  }
+
+  const confirmToken = computeConfirmToken("create-playlist", scopeId, snapshotId, {
+    name: params.name,
+    description: params.description || "",
+    uris,
+  });
+  const dryRunCommand = `spotify-curate create-playlist --name ${shellQuote(params.name)} ${sourceFlags}`;
 
   if (!params.yes) {
     return {
@@ -141,12 +201,17 @@ export async function workflowReorder(params: {
   const dryRunCommand = `spotify-curate reorder ${shellQuote(playlist.playlist.id)} --order ${shellQuote(params.orderPath)}`;
 
   if (!params.yes) {
+    const repo = createMusicRepository();
+    const cachedTracks = await repo
+      .scope("tracks")
+      .getMany(playlist.items.map((i) => i.trackId).filter(Boolean));
     const orderDiff = {
       before: snapshotOrderMetrics(
         playlist,
         playlist.items.map((i) => i.position),
+        cachedTracks,
       ),
-      after: snapshotOrderMetrics(playlist, movement.desiredOrder),
+      after: snapshotOrderMetrics(playlist, movement.desiredOrder, cachedTracks),
     };
     return {
       dryRun: true as const,

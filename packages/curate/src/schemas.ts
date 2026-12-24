@@ -113,7 +113,7 @@ export const ReorderPlanSchema = z
   .object({
     schemaVersion: z.literal(1),
     playlistId: z.string().min(1),
-    baseSnapshotId: z.string().min(1),
+    baseSnapshotId: z.string().min(1).optional(),
     desiredOrder: z.array(z.number().int().nonnegative()).optional(),
     desiredTrackIds: z.array(z.string().min(1)).optional(),
   })
