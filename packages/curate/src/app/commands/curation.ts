@@ -140,6 +140,10 @@ export const analyzeCommand = defineCommand({
       description:
         "JSON payload view: compact | full | summary | hierarchy | conflicts (default: compact)",
     },
+    motifs: {
+      type: "string",
+      description: "Max global motifs to include (1-100, default: 25)",
+    },
   },
   async run({ args }) {
     const target = String(args.target);
@@ -161,6 +165,7 @@ export const analyzeCommand = defineCommand({
           enrich: Boolean(args.enrich),
           sourcesSpec: args.sources,
           refresh: Boolean(args.refresh),
+          motifLimit: parseIntFlag(args.motifs, "--motifs", { min: 1, max: 100 }),
           onProgress: reporter.onSummaryLine,
           onProgressEvent: reporter.onEvent,
         });

@@ -7,7 +7,9 @@ import { computeGlobalMotifs, computePlaylistMotifs } from "./gold/motifs.ts";
 import { analyzePlaylistOrder } from "./gold/order.ts";
 import { type BronzeInputs, buildSilverModel, sanitizeUntrustedText } from "./silver/normalize.ts";
 
-export type CompileInputs = BronzeInputs;
+export type CompileInputs = BronzeInputs & {
+  motifLimit?: number;
+};
 
 function deriveEra(year: number | null): string {
   if (!year) return "unknown";
@@ -86,7 +88,7 @@ export function compilePlaylistAnalysis(
   });
 
   const { conflicts, autoPatchedCount } = detectAndAutoPatchConflicts(analyzedItems);
-  const globalMotifs = computeGlobalMotifs(lyricInputs).map((entry) => ({
+  const globalMotifs = computeGlobalMotifs(lyricInputs, inputs.motifLimit).map((entry) => ({
     ...entry,
     term: sanitizeUntrustedText(entry.term, 40),
   }));
