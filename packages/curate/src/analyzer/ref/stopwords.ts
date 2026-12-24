@@ -81,6 +81,11 @@ export const LYRIC_COLLOQUIAL_FILLERS: readonly string[] = [
   "say",
   "look",
   "made",
+  "let",
+  "she",
+  "need",
+  "around",
+  "why",
 ];
 
 export const DEFAULT_STOPWORD_LANGS = [

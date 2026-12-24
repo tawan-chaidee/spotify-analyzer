@@ -119,6 +119,8 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
     group: Array<CollectorTask<unknown, unknown, TScope>>,
   ): Promise<CollectorRunSummary<TScope>[]> => {
     const summaries: CollectorRunSummary<TScope>[] = [];
+    let consecutiveRateLimits = 0;
+    let circuitOpen = false;
 
     for (const { collector, entities, store } of group) {
       let requests = 0;
@@ -198,7 +200,7 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
             continue;
           }
 
-          if (remaining <= 0) {
+          if (circuitOpen || remaining <= 0) {
             skipped += 1;
             completed += 1;
             emitEvent("item", label);
@@ -225,6 +227,7 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
 
           const fetchedAt = new Date().toISOString();
           if (outcome.ok) {
+            consecutiveRateLimits = 0;
             await store.saveSource(key, {
               source: collector.id,
               fetchedAt,
@@ -233,6 +236,7 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
             });
             hits += 1;
           } else if (outcome.error.kind === "not_found") {
+            consecutiveRateLimits = 0;
             await store.saveSource(key, {
               source: collector.id,
               fetchedAt,
@@ -241,6 +245,10 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
             });
           } else {
             transientErrors += 1;
+            if (outcome.error.kind === "rate_limited") {
+              consecutiveRateLimits += 1;
+              if (consecutiveRateLimits >= 2) circuitOpen = true;
+            }
           }
 
           completed += 1;
@@ -252,7 +260,7 @@ export async function runCollectorsParallelByHost<TScope extends string>(params:
 
       emitEvent("done");
       params.onProgress?.(
-        `[${collector.id}] reqs=${requests} hits=${hits} cached=${cached} errors=${transientErrors} skipped=${skipped}`,
+        `[${collector.id}] reqs=${requests} hits=${hits} cached=${cached} errors=${transientErrors} skipped=${skipped}${circuitOpen ? " (rate-limit breaker open)" : ""}`,
       );
       summaries.push({
         collector: collector.id,

@@ -34,6 +34,10 @@ export const createPlaylistCommand = defineCommand({
     description: { type: "string", description: "Optional playlist description" },
     source: { type: "string", alias: "s", required: true, description: "Source snapshot JSON" },
     order: { type: "string", required: true, description: "Reorder plan JSON" },
+    confirm: {
+      type: "string",
+      description: "Confirmation token returned by dry-run (required with --yes)",
+    },
     yes: { type: "boolean", alias: "y", description: "Execute live creation on Spotify" },
   },
   async run({ args }) {
@@ -44,10 +48,11 @@ export const createPlaylistCommand = defineCommand({
         sourcePath: String(args.source),
         orderPath: String(args.order),
         yes: Boolean(args.yes),
+        confirm: args.confirm,
       });
       emitSuccess(args, res, () =>
         res.dryRun
-          ? `Dry run: would create private playlist "${res.name}" (${res.totalTracks} tracks). Pass --yes to create.`
+          ? `Dry run: would create private playlist "${res.name}" (${res.totalTracks} tracks). Pass --yes --confirm ${res.confirmToken} to create.`
           : `Created private playlist "${res.name}" (${res.totalTracks} tracks): ${res.url}`,
       );
     });
@@ -73,6 +78,10 @@ export const addTracksCommand = defineCommand({
     },
     position: { type: "string", description: "Optional 0-indexed insertion position" },
     source: { type: "string", alias: "s", description: "Optional local snapshot JSON for dry-run" },
+    confirm: {
+      type: "string",
+      description: "Confirmation token returned by dry-run (required with --yes)",
+    },
     yes: { type: "boolean", alias: "y", description: "Apply addition to live Spotify playlist" },
   },
   async run({ args }) {
@@ -84,13 +93,14 @@ export const addTracksCommand = defineCommand({
         position: parseIntFlag(args.position, "--position", { min: 0 }),
         sourcePath: args.source,
         yes: Boolean(args.yes),
+        confirm: args.confirm,
       });
       emitSuccess(args, res, () =>
         res.dryRun
           ? [
               `Dry run: would add ${res.urisToAdd.length} track(s) to ${res.playlistName} (${res.playlistId}):`,
               ...res.urisToAdd.map((uri, i) => `  ${i + 1}. ${uri}`),
-              "Pass --yes to apply.",
+              `Pass --yes --confirm ${res.confirmToken} to apply.`,
             ].join("\n")
           : `Added ${res.addedCount} track(s) to ${res.playlistName} (backup: ${res.backupPath}). Undo: ${res.undoCommand}`,
       );
@@ -116,6 +126,10 @@ export const removeTracksCommand = defineCommand({
       description: "Comma-separated Spotify track IDs, URLs, or URIs to remove",
     },
     source: { type: "string", alias: "s", description: "Optional local snapshot JSON for dry-run" },
+    confirm: {
+      type: "string",
+      description: "Confirmation token returned by dry-run (required with --yes)",
+    },
     yes: { type: "boolean", alias: "y", description: "Apply deletion to live Spotify playlist" },
   },
   async run({ args }) {
@@ -126,6 +140,7 @@ export const removeTracksCommand = defineCommand({
         tracks: parseCsvList(args.tracks),
         sourcePath: args.source,
         yes: Boolean(args.yes),
+        confirm: args.confirm,
       });
       emitSuccess(args, res, () =>
         res.dryRun
@@ -152,6 +167,10 @@ export const editPlaylistCommand = defineCommand({
     name: { type: "string", description: "New playlist name" },
     description: { type: "string", description: "New playlist description" },
     public: { type: "string", description: "Visibility: true | false" },
+    confirm: {
+      type: "string",
+      description: "Confirmation token returned by dry-run (required with --yes)",
+    },
     yes: {
       type: "boolean",
       alias: "y",
@@ -167,10 +186,11 @@ export const editPlaylistCommand = defineCommand({
         description: args.description,
         isPublic: parseOptionalBoolean(args.public, "--public"),
         yes: Boolean(args.yes),
+        confirm: args.confirm,
       });
       emitSuccess(args, res, () =>
         res.dryRun
-          ? `Dry run: would update ${res.playlistName} (${res.playlistId}): ${JSON.stringify(res.changes)}. Pass --yes to apply.`
+          ? `Dry run: would update ${res.playlistName} (${res.playlistId}): ${JSON.stringify(res.changes)}. Pass --yes --confirm ${res.confirmToken} to apply.`
           : `Updated playlist ${res.playlistId}: ${JSON.stringify(res.changes)}`,
       );
     });
@@ -189,6 +209,10 @@ export const reorderCommand = defineCommand({
     source: { type: "string", alias: "s", description: "Offline playlist snapshot JSON" },
     order: { type: "string", required: true, description: "Reorder plan JSON (or `-` for stdin)" },
     view: { type: "string", description: "Preview format: moves | final (default: moves)" },
+    confirm: {
+      type: "string",
+      description: "Confirmation token returned by dry-run (required with --yes)",
+    },
     yes: {
       type: "boolean",
       alias: "y",
@@ -205,6 +229,7 @@ export const reorderCommand = defineCommand({
         orderPath: String(args.order),
         view,
         yes: Boolean(args.yes),
+        confirm: args.confirm,
       });
       emitSuccess(args, res, () =>
         res.dryRun
@@ -216,6 +241,8 @@ export const reorderCommand = defineCommand({
               view: res.view,
               moves: res.moves,
               finalOrder: res.finalOrder,
+              orderDiff: res.orderDiff,
+              confirmToken: res.confirmToken,
             })
           : formatReorderAppliedHuman(res),
       );
@@ -238,6 +265,10 @@ export const restoreCommand = defineCommand({
       description: "Offline current snapshot JSON (dry-run)",
     },
     backup: { type: "string", required: true, description: "Saved backup snapshot JSON" },
+    confirm: {
+      type: "string",
+      description: "Confirmation token returned by dry-run (required with --yes)",
+    },
     yes: { type: "boolean", alias: "y", description: "Apply restore to live Spotify playlist" },
   },
   async run({ args }) {
@@ -248,10 +279,11 @@ export const restoreCommand = defineCommand({
         sourcePath: args.source,
         backupPath: String(args.backup),
         yes: Boolean(args.yes),
+        confirm: args.confirm,
       });
       emitSuccess(args, res, () =>
         res.dryRun
-          ? `Dry run restore for ${res.playlist.name}: ${res.moveCount} moves needed. Pass --yes to apply.`
+          ? `Dry run restore for ${res.playlist.name}: ${res.moveCount} moves needed. Pass --yes --confirm ${res.confirmToken} to apply.`
           : `Restored ${res.playlistId} in ${res.appliedMoves} moves (pre-restore backup: ${res.backupPath}).`,
       );
     });

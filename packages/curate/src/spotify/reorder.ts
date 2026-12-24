@@ -87,6 +87,46 @@ export function simulateMovementPlan(
   return working;
 }
 
+function resolveDesiredOrder(playlist: PlaylistDocument, reorderPlan: ReorderPlan): number[] {
+  if (reorderPlan.desiredOrder) return reorderPlan.desiredOrder;
+  const trackIds = reorderPlan.desiredTrackIds || [];
+  const queues = new Map<string, number[]>();
+  for (const item of playlist.items) {
+    if (!item.trackId) continue;
+    const queue = queues.get(item.trackId) || [];
+    queue.push(item.position);
+    queues.set(item.trackId, queue);
+  }
+  const desired: number[] = [];
+  const missing: string[] = [];
+  const duplicate: string[] = [];
+  for (const id of trackIds) {
+    const queue = queues.get(id);
+    if (!queue) {
+      missing.push(id);
+      continue;
+    }
+    const pos = queue.shift();
+    if (pos === undefined) {
+      duplicate.push(id);
+      continue;
+    }
+    desired.push(pos);
+  }
+  const unconsumed: string[] = [];
+  for (const [id, remaining] of queues.entries()) {
+    for (let i = 0; i < remaining.length; i += 1) unconsumed.push(id);
+  }
+  if (missing.length || duplicate.length || unconsumed.length) {
+    const parts: string[] = [];
+    if (missing.length) parts.push(`unknown: ${missing.slice(0, 5).join(", ")}`);
+    if (duplicate.length) parts.push(`duplicate: ${duplicate.slice(0, 5).join(", ")}`);
+    if (unconsumed.length) parts.push(`missing: ${unconsumed.slice(0, 5).join(", ")}`);
+    throw new Error(`desiredTrackIds is not a 1:1 permutation (${parts.join("; ")}).`);
+  }
+  return desired;
+}
+
 export function createMovementPlan(
   playlist: PlaylistDocument,
   reorderPlan: ReorderPlan,
@@ -98,9 +138,9 @@ export function createMovementPlan(
     throw new Error("Playlist changed after the reorder plan was created. Inspect it again.");
   }
 
-  assertPermutation(playlist.items, reorderPlan.desiredOrder);
+  const desired = resolveDesiredOrder(playlist, reorderPlan);
+  assertPermutation(playlist.items, desired);
 
-  const desired = reorderPlan.desiredOrder;
   const working = playlist.items.map((item) => item.position);
   const rankOf = new Map<number, number>();
   desired.forEach((pos, rank) => {

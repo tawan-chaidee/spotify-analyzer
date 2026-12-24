@@ -6,7 +6,7 @@ import {
   type ReorderPlan,
   ReorderPlanSchema,
 } from "../schemas.ts";
-import { backupsDir, safeFileId } from "./paths.ts";
+import { analysisDir, backupsDir, safeFileId, snapshotsDir } from "./paths.ts";
 
 export async function readJsonFile<T = unknown>(filePath: string): Promise<T> {
   const content = filePath === "-" ? await readStdin() : await readFile(resolve(filePath), "utf8");
@@ -28,8 +28,24 @@ export async function writeJsonFile(filePath: string, value: unknown): Promise<s
   return resolved;
 }
 
+export function defaultSnapshotPath(playlistId: string): string {
+  return join(snapshotsDir(), `${safeFileId(playlistId)}.json`);
+}
+
+export function defaultAnalysisPath(playlistId: string): string {
+  return join(analysisDir(), `${safeFileId(playlistId)}.json`);
+}
+
 export async function loadPlaylistSnapshot(filePath: string): Promise<PlaylistDocument> {
-  const raw = await readJsonFile(filePath);
+  const raw = await readJsonFile<Record<string, unknown>>(filePath);
+  if (raw && typeof raw === "object" && raw.kind === "playlist-analysis") {
+    const playlist = raw.playlist as { id?: string } | undefined;
+    if (playlist?.id) {
+      const fallback = defaultSnapshotPath(playlist.id);
+      const snapshotRaw = await readJsonFile(fallback);
+      return PlaylistDocumentSchema.parse(snapshotRaw);
+    }
+  }
   return PlaylistDocumentSchema.parse(raw);
 }
 

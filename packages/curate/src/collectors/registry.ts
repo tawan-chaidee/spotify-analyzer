@@ -23,7 +23,6 @@ const DEFAULT_ALL_IDS = [
   "lrclib",
   "itunes-track",
   "deezer-track",
-  "itunes-album",
   "deezer-album",
   "wikipedia-album",
   "wikipedia",

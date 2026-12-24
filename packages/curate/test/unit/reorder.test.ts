@@ -136,3 +136,36 @@ test("classifies errors with semantic exit codes and fixCommand", () => {
   const auth = classifyError(new Error("Spotify is not connected."));
   assert.equal(auth.exitCode, EXIT_CODES.AUTH);
 });
+
+test("supports desiredTrackIds and rejects invalid permutations", () => {
+  const playlist = PlaylistDocumentSchema.parse({
+    schemaVersion: 1,
+    playlist: { id: "pl-ids", name: "Track IDs", snapshotId: "snap-1" },
+    items: ["a", "b", "c"].map((id, position) => ({
+      position,
+      trackId: id,
+      name: id,
+      artists: ["Artist"],
+    })),
+  });
+  const plan = ReorderPlanSchema.parse({
+    schemaVersion: 1,
+    playlistId: "pl-ids",
+    baseSnapshotId: "snap-1",
+    desiredTrackIds: ["c", "a", "b"],
+  });
+  const movement = createMovementPlan(playlist, plan);
+  assert.deepEqual(movement.desiredOrder, [2, 0, 1]);
+  assert.deepEqual(simulateMovementPlan(playlist, movement), [2, 0, 1]);
+
+  assert.throws(
+    () =>
+      createMovementPlan(playlist, {
+        schemaVersion: 1,
+        playlistId: "pl-ids",
+        baseSnapshotId: "snap-1",
+        desiredTrackIds: ["a", "a", "x"],
+      }),
+    /not a 1:1 permutation/,
+  );
+});

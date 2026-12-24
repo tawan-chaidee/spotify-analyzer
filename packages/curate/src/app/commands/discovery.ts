@@ -138,22 +138,44 @@ export const searchCommand = defineCommand({
         ["track", "album", "artist"] as const,
         "track",
       );
-      const res = await workflowSearch({
-        query: String(args.query),
-        type,
-        limit: parseIntFlag(args.limit, "--limit", { min: 1, max: 25 }),
-      });
-      emitSuccess(args, res, () => {
-        if (res.results.length === 0) return `No ${res.type} results for "${res.query}".`;
-        return [
-          `Search ${res.type}s for "${res.query}" (${res.results.length}):`,
-          ...res.results.map((r, i) => {
-            const by = r.artists?.length ? ` — ${r.artists.join(", ")}` : "";
-            const alb = r.album ? ` (${r.album})` : "";
-            return `${String(i + 1).padStart(2, " ")}. ${r.name}${by}${alb} — ${r.id}`;
-          }),
-        ].join("\n");
-      });
+      const limit = parseIntFlag(args.limit, "--limit", { min: 1, max: 25 });
+      const extraQueries = Array.isArray(args._) ? args._.slice(1).map(String).filter(Boolean) : [];
+      const queries = [String(args.query), ...extraQueries];
+
+      if (queries.length === 1) {
+        const res = await workflowSearch({ query: queries[0], type, limit });
+        emitSuccess(args, res, () => {
+          if (res.results.length === 0) return `No ${res.type} results for "${res.query}".`;
+          return [
+            `Search ${res.type}s for "${res.query}" (${res.results.length}):`,
+            ...res.results.map((r, i) => {
+              const by = r.artists?.length ? ` — ${r.artists.join(", ")}` : "";
+              const alb = r.album ? ` (${r.album})` : "";
+              return `${String(i + 1).padStart(2, " ")}. ${r.name}${by}${alb} — ${r.id}`;
+            }),
+          ].join("\n");
+        });
+        return;
+      }
+
+      const batches = await Promise.all(
+        queries.map((query) => workflowSearch({ query, type, limit })),
+      );
+      emitSuccess(args, { type, queries, batches }, () =>
+        batches
+          .map((res) => {
+            if (res.results.length === 0) return `No ${res.type} results for "${res.query}".`;
+            return [
+              `Search ${res.type}s for "${res.query}" (${res.results.length}):`,
+              ...res.results.map((r, i) => {
+                const by = r.artists?.length ? ` — ${r.artists.join(", ")}` : "";
+                const alb = r.album ? ` (${r.album})` : "";
+                return `${String(i + 1).padStart(2, " ")}. ${r.name}${by}${alb} — ${r.id}`;
+              }),
+            ].join("\n");
+          })
+          .join("\n\n"),
+      );
     });
   },
 });

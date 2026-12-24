@@ -182,7 +182,8 @@ test("normalizes Last.fm & MusicBrainz folksonomy tags and guards LRCLIB duratio
 });
 
 test("resolves collector aliases and rejects unknown collectors", () => {
-  assert.equal(resolveCollectors("all").length, 9);
+  assert.equal(resolveCollectors("all").length, 8);
+  assert.ok(!resolveCollectors("all").some((c) => c.id === "itunes-album"));
   assert.deepEqual(
     resolveCollectors("tracks").map((c) => c.id),
     ["lrclib", "itunes-track", "deezer-track"],

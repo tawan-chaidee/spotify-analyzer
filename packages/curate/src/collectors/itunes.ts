@@ -54,6 +54,7 @@ export const itunesTrackCollector = defineCollector<PlaylistItem, TrackSignals, 
   scope: "tracks",
   provides: ["genre", "releaseDate"],
   rateLimitMs: 250,
+  concurrency: 1,
   keyOf: (track) => track.trackId,
   labelOf: (track) => track.name,
   async fetch(track) {
@@ -83,6 +84,7 @@ export const itunesAlbumCollector = defineCollector<AlbumEntity, AlbumSignals, C
   scope: "albums",
   provides: ["genre", "totalTracks", "copyright", "releaseDate", "appleMusicUrl"],
   rateLimitMs: 250,
+  concurrency: 1,
   keyOf: (album) => album.id,
   labelOf: (album) => album.name,
   async fetch(album) {

@@ -37,8 +37,21 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
     assert.equal(JSON.parse(enriched.stdout).ok, true);
     assert.ok(hits.lrclib > 0 && hits.itunes > 0 && hits.deezer > 0 && hits.wikipedia > 0);
 
-    // 3. Analyze -> trk-opening enriched, trk-mystery has missing-tags + missing-lyrics conflicts
-    const analyzed1 = await runCli(["analyze", "pl-demo", "--source", snapshotPath], sandbox.env);
+    // 3. Analyze (default compact view + full view) -> trk-opening enriched, trk-mystery has conflicts
+    const analyzedCompact = await runCli(
+      ["analyze", "pl-demo", "--source", snapshotPath],
+      sandbox.env,
+    );
+    assert.equal(analyzedCompact.status, 0);
+    const compactJson = JSON.parse(analyzedCompact.stdout);
+    assert.ok(Array.isArray(compactJson.tracks));
+    assert.equal(compactJson.tracks.length, 3);
+    assert.ok(compactJson.conflicts.length >= 1);
+
+    const analyzed1 = await runCli(
+      ["analyze", "pl-demo", "--source", snapshotPath, "--view", "full"],
+      sandbox.env,
+    );
     assert.equal(analyzed1.status, 0);
     const pack1 = JSON.parse(analyzed1.stdout).analysis;
     const opening1 = pack1.items.find((i: { trackId: string }) => i.trackId === "trk-opening");
@@ -65,25 +78,28 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
     );
     assert.equal(patched.status, 0);
 
-    const analyzed2 = await runCli(["analyze", "pl-demo", "--source", snapshotPath], sandbox.env);
+    const analyzed2 = await runCli(
+      ["analyze", "pl-demo", "--source", snapshotPath, "--view", "full"],
+      sandbox.env,
+    );
     assert.equal(analyzed2.status, 0);
     const pack2 = JSON.parse(analyzed2.stdout).analysis;
     assert.equal(pack2.manifest.unresolvedConflicts, 0);
     const mystery2 = pack2.items.find((i: { trackId: string }) => i.trackId === "trk-mystery");
     assert.deepEqual(mystery2.tags.patch, ["indie", "pop"]);
 
-    // 5. Create plan, dry-run reorder/create-playlist, then execute against mock Spotify world state
+    // 5. Create plan using desiredTrackIds, verify --yes without --confirm fails, then dry-run -> apply
     await writeFile(
       planPath,
       JSON.stringify({
         schemaVersion: 1,
         playlistId: "pl-demo",
         baseSnapshotId: "snap-mock-1",
-        desiredOrder: [2, 1, 0],
+        desiredTrackIds: ["trk-opening", "trk-middle", "trk-mystery"],
       }),
     );
 
-    const created = await runCli(
+    const createBlocked = await runCli(
       [
         "create-playlist",
         "--name",
@@ -96,6 +112,31 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
       ],
       sandbox.env,
     );
+    assert.equal(createBlocked.status, 1);
+    assert.equal(JSON.parse(createBlocked.stdout).error.code, "CONFIRM_TOKEN_REQUIRED");
+
+    const createDry = await runCli(
+      ["create-playlist", "--name", "E2E Preview", "--source", snapshotPath, "--order", planPath],
+      sandbox.env,
+    );
+    assert.equal(createDry.status, 0);
+    const createToken = JSON.parse(createDry.stdout).confirmToken;
+
+    const created = await runCli(
+      [
+        "create-playlist",
+        "--name",
+        "E2E Preview",
+        "--source",
+        snapshotPath,
+        "--order",
+        planPath,
+        "--yes",
+        "--confirm",
+        createToken,
+      ],
+      sandbox.env,
+    );
     assert.equal(created.status, 0);
     assert.equal(mock.spotify.createdPlaylists.length, 1);
     assert.equal(mock.spotify.createdPlaylists[0].name, "E2E Preview");
@@ -105,8 +146,20 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
       "spotify:track:trk-mystery",
     ]);
 
+    const reorderDry = await runCli(["reorder", "pl-demo", "--order", planPath], sandbox.env);
+    assert.equal(reorderDry.status, 0);
+    const reorderDryJson = JSON.parse(reorderDry.stdout);
+    assert.ok(reorderDryJson.orderDiff);
     const reordered = await runCli(
-      ["reorder", "pl-demo", "--order", planPath, "--yes"],
+      [
+        "reorder",
+        "pl-demo",
+        "--order",
+        planPath,
+        "--yes",
+        "--confirm",
+        reorderDryJson.confirmToken,
+      ],
       sandbox.env,
     );
     assert.equal(reordered.status, 0);
@@ -122,11 +175,20 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
       sandbox.env,
     );
     assert.equal(removeDry.status, 0);
-    assert.equal(JSON.parse(removeDry.stdout).dryRun, true);
+    const removeDryJson = JSON.parse(removeDry.stdout);
+    assert.equal(removeDryJson.dryRun, true);
     assert.equal(mock.spotify.removedUris.length, 0);
 
     const removeApply = await runCli(
-      ["remove-tracks", "pl-demo", "--tracks", "trk-mystery", "--yes"],
+      [
+        "remove-tracks",
+        "pl-demo",
+        "--tracks",
+        "trk-mystery",
+        "--yes",
+        "--confirm",
+        removeDryJson.confirmToken,
+      ],
       sandbox.env,
     );
     assert.equal(removeApply.status, 0);
@@ -136,16 +198,39 @@ test("E2E: full hermetic CLI pipeline against mock Spotify + mock collectors", a
       ["trk-opening", "trk-middle"],
     );
 
+    const addDry = await runCli(["add-tracks", "pl-demo", "--tracks", "trk-new-1"], sandbox.env);
+    assert.equal(addDry.status, 0);
     const addApply = await runCli(
-      ["add-tracks", "pl-demo", "--tracks", "trk-new-1", "--yes"],
+      [
+        "add-tracks",
+        "pl-demo",
+        "--tracks",
+        "trk-new-1",
+        "--yes",
+        "--confirm",
+        JSON.parse(addDry.stdout).confirmToken,
+      ],
       sandbox.env,
     );
     assert.equal(addApply.status, 0);
     assert.deepEqual(mock.spotify.addedUris, ["spotify:track:trk-new-1"]);
     assert.equal(mock.spotify.tracks.length, 3);
 
+    const editDry = await runCli(
+      ["edit-playlist", "pl-demo", "--name", "Renamed Mix"],
+      sandbox.env,
+    );
+    assert.equal(editDry.status, 0);
     const editApply = await runCli(
-      ["edit-playlist", "pl-demo", "--name", "Renamed Mix", "--yes"],
+      [
+        "edit-playlist",
+        "pl-demo",
+        "--name",
+        "Renamed Mix",
+        "--yes",
+        "--confirm",
+        JSON.parse(editDry.stdout).confirmToken,
+      ],
       sandbox.env,
     );
     assert.equal(editApply.status, 0);

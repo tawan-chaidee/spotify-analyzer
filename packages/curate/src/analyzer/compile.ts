@@ -69,6 +69,7 @@ export function compilePlaylistAnalysis(
       trackId: track.item.trackId,
       name: track.name,
       artists: track.artists,
+      ...(track.item.artistIds.length ? { artistIds: track.item.artistIds } : {}),
       year: track.year,
       album: track.album,
       tags: track.tags,

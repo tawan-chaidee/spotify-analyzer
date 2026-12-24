@@ -3,6 +3,7 @@ export {
   workflowCacheClear,
   workflowEnrich,
   workflowPatch,
+  workflowPatchBatch,
 } from "./curation.ts";
 export {
   workflowAuthLogin,

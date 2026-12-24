@@ -1,3 +1,5 @@
+import { analyzePlaylistOrder } from "../../analyzer/gold/order.ts";
+import type { AnalyzedTrack, PlaylistDocument } from "../../schemas.ts";
 import {
   addPlaylistTracks,
   createPrivatePlaylist,
@@ -15,11 +17,39 @@ import {
 import { CliError, EXIT_CODES } from "../errors.ts";
 import {
   applyMovesWithRecovery,
+  assertConfirmToken,
   assertMutableLiveTarget,
+  computeConfirmToken,
   normalizeTrackUri,
   resolveTarget,
   shellQuote,
 } from "./shared.ts";
+
+function snapshotOrderMetrics(playlist: PlaylistDocument, orderPositions: number[]) {
+  const byPos = new Map(playlist.items.map((i) => [i.position, i]));
+  const items: AnalyzedTrack[] = orderPositions.map((pos, index) => {
+    const item = byPos.get(pos);
+    return {
+      position: index,
+      trackId: item?.trackId || "",
+      name: item?.name || "Unavailable item",
+      artists: item?.artists || [],
+      year: item?.releaseDate ? Number(item.releaseDate.slice(0, 4)) || null : null,
+      album: item?.albumId
+        ? {
+            id: item.albumId,
+            name: item.albumName,
+            type: item.albumType,
+            trackNumber: item.trackNumber || null,
+          }
+        : null,
+      tags: {},
+      lyricArc: null,
+      refs: { spotifyUrl: item?.spotifyUrl || "" },
+    };
+  });
+  return analyzePlaylistOrder(items);
+}
 
 export async function workflowCreatePlaylist(params: {
   name: string;
@@ -27,6 +57,7 @@ export async function workflowCreatePlaylist(params: {
   sourcePath: string;
   orderPath: string;
   yes: boolean;
+  confirm?: string;
 }) {
   const playlist = await loadPlaylistSnapshot(params.sourcePath);
   const plan = await loadReorderPlan(params.orderPath);
@@ -43,16 +74,25 @@ export async function workflowCreatePlaylist(params: {
     });
   }
 
+  const confirmToken = computeConfirmToken(
+    "create-playlist",
+    playlist.playlist.id,
+    playlist.playlist.snapshotId,
+    { name: params.name, description: params.description || "", uris },
+  );
+  const dryRunCommand = `spotify-curate create-playlist --name ${shellQuote(params.name)} --source ${shellQuote(params.sourcePath)} --order ${shellQuote(params.orderPath)}`;
+
   if (!params.yes) {
     return {
       dryRun: true as const,
       name: params.name,
       totalTracks: uris.length,
-      nextActions: [
-        `spotify-curate create-playlist --name ${shellQuote(params.name)} --source ${shellQuote(params.sourcePath)} --order ${shellQuote(params.orderPath)} --yes`,
-      ],
+      confirmToken,
+      nextActions: [`${dryRunCommand} --yes --confirm ${confirmToken}`],
     };
   }
+
+  assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const created = await createPrivatePlaylist({
     name: params.name,
@@ -69,6 +109,7 @@ export async function workflowReorder(params: {
   orderPath: string;
   view?: "moves" | "final";
   yes: boolean;
+  confirm?: string;
 }) {
   const playlist = await resolveTarget(params.playlistId, params.sourcePath);
   const plan = await loadReorderPlan(params.orderPath);
@@ -85,20 +126,32 @@ export async function workflowReorder(params: {
       artists: item?.artists || [],
     };
   });
+  const confirmToken = computeConfirmToken(
+    "reorder",
+    playlist.playlist.id,
+    playlist.playlist.snapshotId,
+    movement.desiredOrder,
+  );
+  const dryRunCommand = `spotify-curate reorder ${shellQuote(playlist.playlist.id)} --order ${shellQuote(params.orderPath)}`;
 
   if (!params.yes) {
+    const orderDiff = {
+      before: snapshotOrderMetrics(
+        playlist,
+        playlist.items.map((i) => i.position),
+      ),
+      after: snapshotOrderMetrics(playlist, movement.desiredOrder),
+    };
     return {
       dryRun: true as const,
       playlist: playlist.playlist,
       moveCount: movement.moves.length,
       moves: describeMoves(playlist, movement),
       finalOrder: finalItems,
+      orderDiff,
+      confirmToken,
       view: params.view || "moves",
-      nextActions: params.sourcePath
-        ? []
-        : [
-            `spotify-curate reorder ${shellQuote(playlist.playlist.id)} --order ${shellQuote(params.orderPath)} --yes`,
-          ],
+      nextActions: params.sourcePath ? [] : [`${dryRunCommand} --yes --confirm ${confirmToken}`],
     };
   }
 
@@ -108,6 +161,7 @@ export async function workflowReorder(params: {
     yes: params.yes,
     action: "reorder",
   });
+  assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const backupPath = await writePlaylistBackup(playlist);
   const { snapshotId, appliedMoves } = await applyMovesWithRecovery({
@@ -145,11 +199,19 @@ export async function workflowRestore(params: {
   sourcePath?: string;
   backupPath: string;
   yes: boolean;
+  confirm?: string;
 }) {
   const livePlaylist = await resolveTarget(params.playlistId, params.sourcePath);
   const backupPlaylist = await loadPlaylistSnapshot(params.backupPath);
   const restorePlan = buildRestorePlan(livePlaylist, backupPlaylist);
   const movement = createMovementPlan(livePlaylist, restorePlan);
+  const confirmToken = computeConfirmToken(
+    "restore",
+    livePlaylist.playlist.id,
+    livePlaylist.playlist.snapshotId,
+    movement.desiredOrder,
+  );
+  const dryRunCommand = `spotify-curate restore ${shellQuote(livePlaylist.playlist.id)} --backup ${shellQuote(params.backupPath)}`;
 
   if (!params.yes) {
     return {
@@ -157,11 +219,8 @@ export async function workflowRestore(params: {
       playlist: livePlaylist.playlist,
       moveCount: movement.moves.length,
       moves: describeMoves(livePlaylist, movement),
-      nextActions: params.sourcePath
-        ? []
-        : [
-            `spotify-curate restore ${shellQuote(livePlaylist.playlist.id)} --backup ${shellQuote(params.backupPath)} --yes`,
-          ],
+      confirmToken,
+      nextActions: params.sourcePath ? [] : [`${dryRunCommand} --yes --confirm ${confirmToken}`],
     };
   }
 
@@ -171,6 +230,7 @@ export async function workflowRestore(params: {
     yes: params.yes,
     action: "restore",
   });
+  assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const preRestoreBackup = await writePlaylistBackup(livePlaylist);
   const { snapshotId, appliedMoves } = await applyMovesWithRecovery({
@@ -197,6 +257,7 @@ export async function workflowAddTracks(params: {
   position?: number;
   sourcePath?: string;
   yes?: boolean;
+  confirm?: string;
 }) {
   assertMutableLiveTarget({
     playlistId: params.playlistId,
@@ -215,9 +276,16 @@ export async function workflowAddTracks(params: {
   const playlist = params.sourcePath
     ? await loadPlaylistSnapshot(params.sourcePath)
     : await inspectLivePlaylist(params.playlistId);
+  const confirmToken = computeConfirmToken(
+    "add-tracks",
+    playlist.playlist.id,
+    playlist.playlist.snapshotId,
+    { uris, position: params.position ?? null },
+  );
+  const posFlag = params.position !== undefined ? ` --position ${params.position}` : "";
+  const dryRunCommand = `spotify-curate add-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(uris.join(","))}${posFlag}`;
 
   if (!params.yes) {
-    const posFlag = params.position !== undefined ? ` --position ${params.position}` : "";
     return {
       dryRun: true as const,
       playlistId: playlist.playlist.id,
@@ -225,14 +293,12 @@ export async function workflowAddTracks(params: {
       currentTrackCount: playlist.items.length,
       urisToAdd: uris,
       position: params.position ?? null,
-      nextActions: [
-        `spotify-curate add-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(uris.join(","))} ${posFlag} --yes`.replace(
-          "  --yes",
-          " --yes",
-        ),
-      ],
+      confirmToken,
+      nextActions: [`${dryRunCommand} --yes --confirm ${confirmToken}`],
     };
   }
+
+  assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const backupPath = await writePlaylistBackup(playlist);
   let snapshotId: string;
@@ -271,6 +337,7 @@ export async function workflowRemoveTracks(params: {
   tracks: string[];
   sourcePath?: string;
   yes?: boolean;
+  confirm?: string;
 }) {
   assertMutableLiveTarget({
     playlistId: params.playlistId,
@@ -313,6 +380,13 @@ export async function workflowRemoveTracks(params: {
   }
 
   const urisToRemove = [...new Set(matched.map((m) => m.uri))];
+  const confirmToken = computeConfirmToken(
+    "remove-tracks",
+    playlist.playlist.id,
+    playlist.playlist.snapshotId,
+    urisToRemove,
+  );
+  const dryRunCommand = `spotify-curate remove-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(urisToRemove.join(","))}`;
 
   if (!params.yes) {
     return {
@@ -322,11 +396,12 @@ export async function workflowRemoveTracks(params: {
       snapshotId: playlist.playlist.snapshotId,
       tracksToRemove: matched,
       removeCount: matched.length,
-      nextActions: [
-        `spotify-curate remove-tracks ${shellQuote(playlist.playlist.id)} --tracks ${shellQuote(urisToRemove.join(","))} --yes`,
-      ],
+      confirmToken,
+      nextActions: [`${dryRunCommand} --yes --confirm ${confirmToken}`],
     };
   }
+
+  assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   const backupPath = await writePlaylistBackup(playlist);
   let snapshotId: string;
@@ -366,6 +441,7 @@ export async function workflowEditPlaylist(params: {
   description?: string;
   isPublic?: boolean;
   yes?: boolean;
+  confirm?: string;
 }) {
   assertMutableLiveTarget({
     playlistId: params.playlistId,
@@ -394,23 +470,28 @@ export async function workflowEditPlaylist(params: {
       ? { isPublic: { from: details.isPublic, to: params.isPublic } }
       : {}),
   };
+  const flags = [
+    params.name !== undefined ? `--name ${shellQuote(params.name)}` : "",
+    params.description !== undefined ? `--description ${shellQuote(params.description)}` : "",
+    params.isPublic !== undefined ? `--public ${String(params.isPublic)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const confirmToken = computeConfirmToken("edit-playlist", details.id, "details", changes);
+  const dryRunCommand = `spotify-curate edit-playlist ${shellQuote(details.id)} ${flags}`;
 
   if (!params.yes) {
-    const flags = [
-      params.name !== undefined ? `--name ${shellQuote(params.name)}` : "",
-      params.description !== undefined ? `--description ${shellQuote(params.description)}` : "",
-      params.isPublic !== undefined ? `--public ${String(params.isPublic)}` : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
     return {
       dryRun: true as const,
       playlistId: details.id,
       playlistName: details.name,
       changes,
-      nextActions: [`spotify-curate edit-playlist ${shellQuote(details.id)} ${flags} --yes`],
+      confirmToken,
+      nextActions: [`${dryRunCommand} --yes --confirm ${confirmToken}`],
     };
   }
+
+  assertConfirmToken({ expected: confirmToken, provided: params.confirm, dryRunCommand });
 
   await updatePlaylistDetails({
     playlistId: details.id,
