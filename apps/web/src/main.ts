@@ -1,6 +1,9 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { registerChunkErrorRecovery } from "./services/errors";
 import "./style.css";
+
+registerChunkErrorRecovery();
 
 const root = document.querySelector<HTMLElement>("#root");
 

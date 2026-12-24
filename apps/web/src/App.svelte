@@ -12,6 +12,7 @@
   import { appPath, redirectUri } from "./services/auth";
   import { copyText } from "./services/clipboard";
   import { CONTENT } from "./services/content";
+  import { toUserErrorMessage } from "./services/errors";
   import {
     clearShareHash,
     hasShareHash,
@@ -198,9 +199,10 @@
         clearShareHash();
         page = "connection";
         session.isError = true;
-        session.message = `Unable to open shared view: ${
-          error instanceof Error ? error.message : "Invalid share link."
-        }`;
+        session.message = `Unable to open shared view: ${toUserErrorMessage(
+          error,
+          "Invalid share link.",
+        )}`;
       }
       return;
     }
@@ -238,10 +240,7 @@
     void initialize().catch((error: unknown) => {
       page = "connection";
       session.isError = true;
-      session.message =
-        error instanceof Error
-          ? error.message
-          : CONTENT.startup.error;
+      session.message = toUserErrorMessage(error, CONTENT.startup.error);
     });
   });
 
@@ -287,8 +286,7 @@
         shareTimer = undefined;
       }, 3_500);
     } catch (error) {
-      shareStatus =
-        error instanceof Error ? error.message : "Unable to create share link.";
+      shareStatus = toUserErrorMessage(error, "Unable to create share link.");
     } finally {
       shareInFlight = false;
     }

@@ -9,6 +9,7 @@
     rangeLabel,
     rankingTitle,
   } from "../../../../services/content";
+  import { toUserErrorMessage } from "../../../../services/errors";
   import {
     createCompleteCsv,
     createCompleteJson,
@@ -55,8 +56,7 @@
           : CONTENT.exports.downloadedClipboardUnavailable;
     } catch (error) {
       actionKind = "error";
-      actionStatus =
-        error instanceof Error ? error.message : "Unable to export this file.";
+      actionStatus = toUserErrorMessage(error, "Unable to export this file.");
     } finally {
       activeAction = "";
     }
