@@ -66,7 +66,11 @@ export const playlistsCommand = defineCommand({
   },
   args: {
     ...commonOutputArgs,
-    limit: { type: "string", description: "Max playlists to return (default: 50, max: 200)" },
+    limit: {
+      type: "string",
+      alias: "l",
+      description: "Max playlists to return (default: 50, max: 200)",
+    },
   },
   async run({ args }) {
     await executeAction(args, undefined, async () => {
@@ -90,9 +94,9 @@ export const inspectCommand = defineCommand({
       required: true,
       description: "Playlist ID, playlist:<ID>, top:4w|6m|1y, liked, or demo",
     },
-    source: { type: "string", description: "Read from local snapshot JSON file" },
-    output: { type: "string", description: "Write normalized snapshot JSON to file" },
-    limit: { type: "string", description: "Max tracks for top/liked targets" },
+    source: { type: "string", alias: "s", description: "Read from local snapshot JSON file" },
+    output: { type: "string", alias: "o", description: "Write normalized snapshot JSON to file" },
+    limit: { type: "string", alias: "l", description: "Max tracks for top/liked targets" },
   },
   async run({ args }) {
     const target = String(args.target);
@@ -124,7 +128,7 @@ export const searchCommand = defineCommand({
       type: "string",
       description: "Result type: track | album | artist (default: track)",
     },
-    limit: { type: "string", description: "Max results (default: 5, max: 25)" },
+    limit: { type: "string", alias: "l", description: "Max results (default: 5, max: 25)" },
   },
   async run({ args }) {
     await executeAction(args, undefined, async () => {

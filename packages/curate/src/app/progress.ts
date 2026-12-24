@@ -72,6 +72,17 @@ export function createProgressReporter(
     rendered = true;
   };
 
+  const cleanupOnSigint = () => {
+    if (rendered) {
+      write("\n");
+      rendered = false;
+    }
+    process.exit(130);
+  };
+  if (isTTY && opts.write === undefined) {
+    process.once("SIGINT", cleanupOnSigint);
+  }
+
   return {
     onEvent: (event) => {
       lastElapsedMs = Math.max(lastElapsedMs, event.elapsedMs);
@@ -80,6 +91,9 @@ export function createProgressReporter(
     },
     onSummaryLine: () => {},
     finish: () => {
+      if (isTTY && opts.write === undefined) {
+        process.off("SIGINT", cleanupOnSigint);
+      }
       if (rendered) {
         render(true);
         write("\n");

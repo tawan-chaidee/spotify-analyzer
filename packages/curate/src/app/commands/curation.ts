@@ -29,20 +29,20 @@ export const enrichCommand = defineCommand({
       required: true,
       description: "Playlist ID, top:4w|6m|1y, liked, or demo",
     },
-    source: { type: "string", description: "Local snapshot JSON" },
+    source: { type: "string", alias: "s", description: "Local snapshot JSON" },
     sources: {
       type: "string",
       description:
         "Collectors or alias (all, tracks, albums, artists, lrclib, itunes, deezer, wikipedia, lastfm, musicbrainz, culture)",
     },
-    limit: { type: "string", description: "Max entities per scope" },
+    limit: { type: "string", alias: "l", description: "Max entities per scope" },
     budget: { type: "string", description: "Max total network requests" },
     concurrency: { type: "string", description: "Per-host concurrency pool (1-6, default: 3)" },
     progress: {
       type: "string",
       description: "Progress output on stderr: auto | bar | json | none (default: auto)",
     },
-    quiet: { type: "boolean", description: "Silence stderr progress output" },
+    quiet: { type: "boolean", alias: "q", description: "Silence stderr progress output" },
     refresh: { type: "boolean", description: "Ignore 30-day cache TTL" },
   },
   async run({ args }) {
@@ -119,8 +119,8 @@ export const analyzeCommand = defineCommand({
       required: true,
       description: "Playlist ID, top:4w|6m|1y, liked, or demo",
     },
-    source: { type: "string", description: "Local snapshot JSON" },
-    output: { type: "string", description: "Write AnalysisPack JSON to file" },
+    source: { type: "string", alias: "s", description: "Local snapshot JSON" },
+    output: { type: "string", alias: "o", description: "Write AnalysisPack JSON to file" },
     enrich: { type: "boolean", description: "Run enrich before compiling analysis" },
     sources: { type: "string", description: "Collectors for --enrich (default: all)" },
     refresh: { type: "boolean", description: "Ignore 30-day cache TTL when using --enrich" },
@@ -128,7 +128,7 @@ export const analyzeCommand = defineCommand({
       type: "string",
       description: "Progress output on stderr when using --enrich: auto | bar | json | none",
     },
-    quiet: { type: "boolean", description: "Silence stderr progress output" },
+    quiet: { type: "boolean", alias: "q", description: "Silence stderr progress output" },
     view: {
       type: "string",
       description: "JSON payload view: full | summary | hierarchy | conflicts (default: full)",

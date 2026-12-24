@@ -13,6 +13,7 @@ import {
   workflowReorder,
   workflowRestore,
 } from "../workflows/index.ts";
+import { normalizePlaylistTarget } from "../workflows/shared.ts";
 import {
   commonOutputArgs,
   executeAction,
@@ -31,9 +32,9 @@ export const createPlaylistCommand = defineCommand({
     ...commonOutputArgs,
     name: { type: "string", required: true, description: "New playlist name" },
     description: { type: "string", description: "Optional playlist description" },
-    source: { type: "string", required: true, description: "Source snapshot JSON" },
+    source: { type: "string", alias: "s", required: true, description: "Source snapshot JSON" },
     order: { type: "string", required: true, description: "Reorder plan JSON" },
-    yes: { type: "boolean", description: "Execute live creation on Spotify" },
+    yes: { type: "boolean", alias: "y", description: "Execute live creation on Spotify" },
   },
   async run({ args }) {
     await executeAction(args, undefined, async () => {
@@ -60,18 +61,22 @@ export const addTracksCommand = defineCommand({
   },
   args: {
     ...commonOutputArgs,
-    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    playlistId: {
+      type: "positional",
+      required: true,
+      description: "Spotify playlist ID or URL",
+    },
     tracks: {
       type: "string",
       required: true,
       description: "Comma-separated Spotify track IDs, URLs, or URIs",
     },
     position: { type: "string", description: "Optional 0-indexed insertion position" },
-    source: { type: "string", description: "Optional local snapshot JSON for dry-run" },
-    yes: { type: "boolean", description: "Apply addition to live Spotify playlist" },
+    source: { type: "string", alias: "s", description: "Optional local snapshot JSON for dry-run" },
+    yes: { type: "boolean", alias: "y", description: "Apply addition to live Spotify playlist" },
   },
   async run({ args }) {
-    const playlistId = String(args.playlistId);
+    const playlistId = normalizePlaylistTarget(String(args.playlistId));
     await executeAction(args, playlistId, async () => {
       const res = await workflowAddTracks({
         playlistId,
@@ -82,7 +87,11 @@ export const addTracksCommand = defineCommand({
       });
       emitSuccess(args, res, () =>
         res.dryRun
-          ? `Dry run: would add ${res.urisToAdd.length} track(s) to ${res.playlistName} (${res.playlistId}). Pass --yes to apply.`
+          ? [
+              `Dry run: would add ${res.urisToAdd.length} track(s) to ${res.playlistName} (${res.playlistId}):`,
+              ...res.urisToAdd.map((uri, i) => `  ${i + 1}. ${uri}`),
+              "Pass --yes to apply.",
+            ].join("\n")
           : `Added ${res.addedCount} track(s) to ${res.playlistName} (backup: ${res.backupPath}). Undo: ${res.undoCommand}`,
       );
     });
@@ -96,17 +105,21 @@ export const removeTracksCommand = defineCommand({
   },
   args: {
     ...commonOutputArgs,
-    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    playlistId: {
+      type: "positional",
+      required: true,
+      description: "Spotify playlist ID or URL",
+    },
     tracks: {
       type: "string",
       required: true,
       description: "Comma-separated Spotify track IDs, URLs, or URIs to remove",
     },
-    source: { type: "string", description: "Optional local snapshot JSON for dry-run" },
-    yes: { type: "boolean", description: "Apply deletion to live Spotify playlist" },
+    source: { type: "string", alias: "s", description: "Optional local snapshot JSON for dry-run" },
+    yes: { type: "boolean", alias: "y", description: "Apply deletion to live Spotify playlist" },
   },
   async run({ args }) {
-    const playlistId = String(args.playlistId);
+    const playlistId = normalizePlaylistTarget(String(args.playlistId));
     await executeAction(args, playlistId, async () => {
       const res = await workflowRemoveTracks({
         playlistId,
@@ -131,14 +144,22 @@ export const editPlaylistCommand = defineCommand({
   },
   args: {
     ...commonOutputArgs,
-    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
+    playlistId: {
+      type: "positional",
+      required: true,
+      description: "Spotify playlist ID or URL",
+    },
     name: { type: "string", description: "New playlist name" },
     description: { type: "string", description: "New playlist description" },
     public: { type: "string", description: "Visibility: true | false" },
-    yes: { type: "boolean", description: "Apply metadata edit to live Spotify playlist" },
+    yes: {
+      type: "boolean",
+      alias: "y",
+      description: "Apply metadata edit to live Spotify playlist",
+    },
   },
   async run({ args }) {
-    const playlistId = String(args.playlistId);
+    const playlistId = normalizePlaylistTarget(String(args.playlistId));
     await executeAction(args, playlistId, async () => {
       const res = await workflowEditPlaylist({
         playlistId,
@@ -160,14 +181,22 @@ export const reorderCommand = defineCommand({
   meta: { name: "reorder", description: "Preview or safely apply a validated reorder plan" },
   args: {
     ...commonOutputArgs,
-    playlistId: { type: "positional", required: true, description: "Spotify playlist ID or demo" },
-    source: { type: "string", description: "Offline playlist snapshot JSON" },
+    playlistId: {
+      type: "positional",
+      required: true,
+      description: "Spotify playlist ID, URL, or demo",
+    },
+    source: { type: "string", alias: "s", description: "Offline playlist snapshot JSON" },
     order: { type: "string", required: true, description: "Reorder plan JSON (or `-` for stdin)" },
     view: { type: "string", description: "Preview format: moves | final (default: moves)" },
-    yes: { type: "boolean", description: "Apply live mutation (creates backup & verifies)" },
+    yes: {
+      type: "boolean",
+      alias: "y",
+      description: "Apply live mutation (creates backup & verifies)",
+    },
   },
   async run({ args }) {
-    const playlistId = String(args.playlistId);
+    const playlistId = normalizePlaylistTarget(String(args.playlistId));
     await executeAction(args, playlistId, async () => {
       const view = parseEnumFlag(args.view, "--view", ["moves", "final"] as const, "moves");
       const res = await workflowReorder({
@@ -198,13 +227,21 @@ export const restoreCommand = defineCommand({
   meta: { name: "restore", description: "Restore a live playlist order from a saved backup" },
   args: {
     ...commonOutputArgs,
-    playlistId: { type: "positional", required: true, description: "Spotify playlist ID" },
-    source: { type: "string", description: "Offline current snapshot JSON (dry-run)" },
+    playlistId: {
+      type: "positional",
+      required: true,
+      description: "Spotify playlist ID or URL",
+    },
+    source: {
+      type: "string",
+      alias: "s",
+      description: "Offline current snapshot JSON (dry-run)",
+    },
     backup: { type: "string", required: true, description: "Saved backup snapshot JSON" },
-    yes: { type: "boolean", description: "Apply restore to live Spotify playlist" },
+    yes: { type: "boolean", alias: "y", description: "Apply restore to live Spotify playlist" },
   },
   async run({ args }) {
-    const playlistId = String(args.playlistId);
+    const playlistId = normalizePlaylistTarget(String(args.playlistId));
     await executeAction(args, playlistId, async () => {
       const res = await workflowRestore({
         playlistId,
