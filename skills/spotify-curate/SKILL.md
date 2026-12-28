@@ -1,8 +1,8 @@
 ---
 name: spotify-curate
-description: Discover, analyze, reorganize, edit (add/remove tracks, rename), and clone Spotify playlists (plus Top 50 and Liked Songs) using the bundled `spotify-curate` CLI. Use whenever the user asks about their Spotify playlists, listening taste, track breakdown, sorting, adding/removing tracks, renaming playlists, or creating a preview playlist.
+description: Discover, analyze, reorder, edit (add/remove tracks, rename), and clone Spotify playlists (plus Top 50, Liked Songs, and local playlist snapshot .json files) using the bundled `spotify-curate` CLI. Use whenever the user shares a Spotify playlist URL or asks about their listening taste, track breakdown, playlist sorting/reordering, adding/removing tracks, renaming playlists, or creating a preview playlist.
 license: MIT
-compatibility: Requires Node.js 22+ and a free Spotify Developer Client ID for live Spotify playlists (local snapshot JSON files work offline without auth).
+compatibility: Requires Node.js >= 22.18 and a free Spotify Developer Client ID for live Spotify playlists (local snapshot JSON files work offline without auth).
 metadata:
   author: tawan-chaidee
   version: "0.2.0"
@@ -12,18 +12,14 @@ metadata:
 
 This skill bundles a self-contained, zero-install Node.js 22+ CLI at `<SKILL_DIR>/scripts/spotify-curate.mjs` (deterministically built from [`packages/curate/src`](https://github.com/tawan-chaidee/spotify-analyzer/tree/main/packages/curate/src) and SHA-256 verified in CI). Every command emits structured JSON with `nextActions` (and `error.fixCommand` on errors) on `stdout`, keeping progress on `stderr`.
 
-## 0. Locate the CLI and Introspect Contracts
+## 0. Preflight & CLI Contract
 
-Set `SKILL_DIR` to the directory containing this `SKILL.md` file (use its absolute path; your working directory is usually the user's project). Invoke every command via:
-
-```bash
-node "<SKILL_DIR>/scripts/spotify-curate.mjs" <command>
-```
-
-`--help` and `schema` are the authoritative contract—do not guess flags or JSON payload shapes:
-- Inspect flags for any subcommand: `node "<SKILL_DIR>/scripts/spotify-curate.mjs" <command> --help`
-- Fetch exact JSON Schemas & minimal examples before writing `--order` or `--from` files:
-  `node "<SKILL_DIR>/scripts/spotify-curate.mjs" schema reorder-plan` (also `patch-batch`, `playlist-snapshot`)
+- **Runtime requirement:** Check `node -v` (`>= 22.18.0`). If `node` is missing or older, **stop and ask the user for explicit approval**—stating what will be downloaded, where it installs, and why—before running any install command.
+- **Invocation:** Set `SKILL_DIR` to the directory containing this `SKILL.md` file (use its absolute path; your working directory is usually the user's project) and run:
+  ```bash
+  node "<SKILL_DIR>/scripts/spotify-curate.mjs" <command>
+  ```
+- **Living contract:** Do not guess flags or JSON payload shapes—inspect `<command> --help` for flags and run `schema reorder-plan` (also `patch-batch`, `playlist-snapshot`) for exact Zod JSON Schemas and minimal examples.
 
 ## 1. Check Auth (Live Spotify vs. Local Snapshot)
 
