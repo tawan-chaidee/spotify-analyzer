@@ -4,7 +4,7 @@ This file is an index for humans and AI coding agents working in the `spotify-an
 
 The repository contains two Spotify applications sharing one runtime-agnostic core (`@spotify-suite/core`):
 - **`apps/web`** (`@spotify-suite/web`, **Production**): Static Svelte 5 dashboard served by Cloudflare Workers with no custom backend.
-- **`packages/curate`** (`spotify-curate`, **Experimental**): Agent-first Node.js CLI and portable skill (`.agents/skills/spotify-curate/SKILL.md`) for AI-assisted playlist discovery, analysis, safe reordering, and editing.
+- **`packages/curate`** (`spotify-curate`, **Experimental**): Agent-first Node.js CLI and portable skill (`skills/spotify-curate/SKILL.md`) for AI-assisted playlist discovery, analysis, safe reordering, and editing.
 - **`packages/core`** (`@spotify-suite/core`, **Shared**): Web Crypto PKCE helpers, Spotify URL constants, and host-pinned `createSpotifyHttp` transport shared by Browser and Node.
 
 ## Start here
@@ -41,7 +41,7 @@ packages/core/src/                     Shared PKCE (Web Crypto), URLs, and creat
 packages/curate/src/harness/           Reusable domain-agnostic collector, store, and CLI primitives
 packages/curate/src/                   Music collectors, analyzer, Spotify CLI adapter, and workflows
 packages/curate/evals/                 Multi-turn agent journeys (journeys.ts) & DeepSeek runner
-.agents/skills/spotify-curate/         Symlink to packages/curate/.agents/skills/spotify-curate/
+.agents/skills/spotify-curate/         Symlink to skills/spotify-curate/ (canonical skill + bundled CLI)
 apps/web/src/App.svelte                Web app bootstrap and page orchestration
 apps/web/src/pages/                    Web page composition (auth, dashboard, playlists)
 apps/web/src/api/spotify/              Web Spotify client (backed by @spotify-suite/core) & mappers

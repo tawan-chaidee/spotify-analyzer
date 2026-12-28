@@ -1,7 +1,15 @@
-import { createRequire } from "node:module";
+import { ara, eng, hin, jpn, kor, rus, tha, zho } from "stopword";
 
-const require = createRequire(import.meta.url);
-const stopword = require("stopword") as Record<string, readonly string[]>;
+const STOPWORDS_BY_LANG = {
+  eng,
+  tha,
+  jpn,
+  kor,
+  zho,
+  rus,
+  ara,
+  hin,
+} as const;
 
 export const LYRIC_FILLER_WORDS: readonly string[] = [
   "oh",
@@ -112,5 +120,5 @@ export const ALL_STOPWORD_LISTS = {
 export const MOTIF_STOPWORDS = new Set<string>([
   ...LYRIC_FILLER_WORDS,
   ...LYRIC_COLLOQUIAL_FILLERS,
-  ...DEFAULT_STOPWORD_LANGS.flatMap((lang) => stopword[lang] || []),
+  ...DEFAULT_STOPWORD_LANGS.flatMap((lang) => STOPWORDS_BY_LANG[lang]),
 ]);

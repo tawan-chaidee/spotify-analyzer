@@ -14,6 +14,7 @@
     "build:core": "npm -w @spotify-suite/core run build",
     "build:web": "npm -w @spotify-suite/web run build",
     "build:curate": "npm -w spotify-curate run build",
+    "build:skill": "npm -w spotify-curate run build:skill",
     "test:core": "npm -w @spotify-suite/core run test",
     "test:web": "npm -w @spotify-suite/web run check",
     "test:curate": "npm -w spotify-curate run verify",
