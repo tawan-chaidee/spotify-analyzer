@@ -34,7 +34,7 @@ npm run dev:curate -- auth login --client-id YOUR_CLIENT_ID
 npm run dev:curate -- auth status --human
 ```
 
-Tokens are stored locally at `${XDG_CONFIG_HOME:-~/.config}/spotify-reorder/session.json` (`0600`) and are never exposed to the LLM.
+Tokens are stored locally at `${XDG_CONFIG_HOME:-~/.config}/spotify-reorder/session.json` (`0600`), and caches/snapshots/backups live under `${XDG_DATA_HOME:-~/.local/share}/spotify-curate` (override with `SPOTIFY_REORDER_DATA_DIR`). Tokens are never exposed to the LLM.
 
 ## Commands
 
@@ -44,11 +44,12 @@ spotify-curate auth status
 spotify-curate playlists [--limit 50]
 spotify-curate search "QUERY 1" ["QUERY 2" ...] [--type track|album|artist] [--limit 5]
 
-spotify-curate inspect TARGET [--source FILE] [--output FILE]
-spotify-curate enrich TARGET [--source FILE] [--sources all|tracks|albums|artists|culture|...]
+spotify-curate schema [reorder-plan | patch-batch | playlist-snapshot]
+spotify-curate inspect [TARGET] [--source FILE] [--output FILE]
+spotify-curate enrich [TARGET] [--source FILE] [--sources all|tracks|albums|artists|culture|...]
                [--limit N] [--budget N] [--concurrency 1-6] [--progress auto|bar|json|none] [--refresh]
 spotify-curate cache clear [--scope tracks|albums|artists|all]
-spotify-curate analyze TARGET [--enrich] [--source FILE] [--output FILE]
+spotify-curate analyze [TARGET] [--enrich] [--source FILE] [--output FILE]
                [--view compact|full|summary|hierarchy|conflicts] [--sources ...] [--progress ...]
 spotify-curate patch [ENTITY_ID] [--scope track|artist|album] [--tags a,b] [--cultural-tags a,b]
                [--year YYYY] [--summary TEXT] [--reason TEXT] [--by user|llm] [--from FILE|-]
@@ -59,13 +60,13 @@ spotify-curate add-tracks PLAYLIST --tracks ID1,ID2 [--position N] [--yes --conf
 spotify-curate remove-tracks PLAYLIST --tracks ID1,ID2 [--yes --confirm TOKEN]
 spotify-curate edit-playlist PLAYLIST [--name NAME] [--description TEXT] [--public true|false]
                [--yes --confirm TOKEN]
-spotify-curate reorder PLAYLIST --order FILE|- [--source FILE] [--view moves|final]
+spotify-curate reorder [PLAYLIST] --order FILE|- [--source FILE] [--view moves|final]
                [--yes --confirm TOKEN]
-spotify-curate restore PLAYLIST --backup FILE [--source FILE] [--yes --confirm TOKEN]
+spotify-curate restore [PLAYLIST] --backup FILE [--source FILE] [--yes --confirm TOKEN]
 ```
 
 *(Where `TARGET` is a Spotify playlist URL, URI, ID, `top:4w`, `top:6m`, `top:1y`, `liked`, or `demo` with `--source`.)*
 
 ## Using With AI Coding Tools
 
-The package includes [`skills/spotify-curate/SKILL.md`](../../skills/spotify-curate/SKILL.md) (symlinked at the monorepo root `.agents/skills/spotify-curate`). Piped CLI calls emit structured JSON (`ok`, `nextActions`, `error.fixCommand`) on `stdout` with semantic exit codes (`0–5`), keeping progress bars / NDJSON events on `stderr`.
+The canonical agent skill lives at [`skills/spotify-curate/`](../../skills/spotify-curate/SKILL.md) (symlinked at `.agents/skills/spotify-curate`) and ships a self-contained `scripts/spotify-curate.mjs` bundle (`npm run build:skill`, SHA-256 verified in CI) so users can install via `npx skills add tawan-chaidee/spotify-analyzer` with zero `npm install`. Piped CLI calls emit structured JSON (`ok`, `nextActions`, `error.fixCommand`) on `stdout` with semantic exit codes (`0–5`), keeping progress bars / NDJSON events on `stderr`.

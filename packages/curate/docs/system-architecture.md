@@ -47,7 +47,7 @@ flowchart LR
 
 ```text
 packages/curate/
-├── package.json                      # Node >=22, zod, citty, stopword (dev: typescript, tsx, biome)
+├── package.json                      # Node >=22, zod, citty, stopword (dev: typescript, esbuild, biome)
 ├── tsconfig.json                     # Strict ESM TypeScript -> dist/
 ├── AGENTS.md                         # Always-on safety & module boundary rules
 ├── README.md
@@ -55,9 +55,8 @@ packages/curate/
 │   ├── system-architecture.md        # This document
 │   └── data-methodology.md           # 4-tier Source-of-Truth & survivorship methodology
 │
-├── .agents/skills/spotify-curate/
-│   ├── SKILL.md                      # Slim curatorial guide (~20 lines)
-│   └── references/archetypes.md      # Multi-act sequencing archetypes
+├── scripts/
+│   └── build-skill.mjs               # esbuild bundler -> ../../skills/spotify-curate/scripts/spotify-curate.mjs
 │
 ├── src/
 │   ├── schemas.ts                    # Zod v4 schemas & TS contracts (AnalysisPack, ReorderPlan, Conflict, Patches)
@@ -72,7 +71,7 @@ packages/curate/
 │   │   ├── auth.ts                   # PKCE OAuth, inFlightRefresh lock, local callback server
 │   │   ├── client.ts                 # Playlists, search, top/liked, add/remove/edit/reorder/create
 │   │   └── reorder.ts                # desiredOrder/desiredTrackIds validation, LIS + block moves, buildRestorePlan
-│   ├── storage/                      # Local Entity Persistence (.spotify-reorder/)
+│   ├── storage/                      # Local Entity Persistence (~/.local/share/spotify-curate)
 │   │   ├── paths.ts                  # XDG session path & .spotify-reorder/{cache,patches,snapshots,analysis,backups}
 │   │   ├── snapshots.ts              # Snapshot/AnalysisPack/ReorderPlan loaders & pre-write backups
 │   │   └── repository.ts             # MusicRepository over harness/store.ts (tracks, albums, artists, patches)
