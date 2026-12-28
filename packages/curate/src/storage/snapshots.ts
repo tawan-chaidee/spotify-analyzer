@@ -1,5 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { ZodError } from "zod";
+import { CliError, EXIT_CODES } from "../harness/cli.ts";
 import {
   type PlaylistDocument,
   PlaylistDocumentSchema,
@@ -7,6 +9,14 @@ import {
   ReorderPlanSchema,
 } from "../schemas.ts";
 import { analysisDir, backupsDir, safeFileId, snapshotsDir } from "./paths.ts";
+
+function formatZodIssues(error: ZodError): string {
+  return (
+    error.issues
+      .map((issue) => `${issue.path.join(".") || "document"}: ${issue.message}`)
+      .join("; ") || "Schema validation failed."
+  );
+}
 
 export async function readJsonFile<T = unknown>(filePath: string): Promise<T> {
   const content = filePath === "-" ? await readStdin() : await readFile(resolve(filePath), "utf8");
@@ -38,20 +48,51 @@ export function defaultAnalysisPath(playlistId: string): string {
 
 export async function loadPlaylistSnapshot(filePath: string): Promise<PlaylistDocument> {
   const raw = await readJsonFile<Record<string, unknown>>(filePath);
-  if (raw && typeof raw === "object" && raw.kind === "playlist-analysis") {
-    const playlist = raw.playlist as { id?: string } | undefined;
-    if (playlist?.id) {
-      const fallback = defaultSnapshotPath(playlist.id);
-      const snapshotRaw = await readJsonFile(fallback);
-      return PlaylistDocumentSchema.parse(snapshotRaw);
+  try {
+    if (raw && typeof raw === "object" && raw.kind === "playlist-analysis") {
+      const playlist = raw.playlist as { id?: string } | undefined;
+      if (playlist?.id) {
+        const fallback = defaultSnapshotPath(playlist.id);
+        const snapshotRaw = await readJsonFile(fallback);
+        return PlaylistDocumentSchema.parse(snapshotRaw);
+      }
     }
+    return PlaylistDocumentSchema.parse(raw);
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new CliError({
+        code: "VALIDATION_ERROR",
+        message: formatZodIssues(error),
+        exitCode: EXIT_CODES.VALIDATION,
+        fixCommand: "spotify-curate schema playlist-snapshot",
+      });
+    }
+    throw error;
   }
-  return PlaylistDocumentSchema.parse(raw);
 }
 
 export async function loadReorderPlan(filePath: string): Promise<ReorderPlan> {
   const raw = await readJsonFile(filePath);
-  return ReorderPlanSchema.parse(raw);
+  try {
+    return ReorderPlanSchema.parse(raw);
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new CliError({
+        code: "VALIDATION_ERROR",
+        message: formatZodIssues(error),
+        exitCode: EXIT_CODES.VALIDATION,
+        fixCommand: "spotify-curate schema reorder-plan",
+        details: {
+          expectedExample: {
+            schemaVersion: 1,
+            playlistId: "<PLAYLIST_ID>",
+            desiredOrder: [1, 0, 2],
+          },
+        },
+      });
+    }
+    throw error;
+  }
 }
 
 export async function writePlaylistBackup(playlist: PlaylistDocument): Promise<string> {

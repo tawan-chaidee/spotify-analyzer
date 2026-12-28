@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { classifyError, EXIT_CODES } from "../../src/app/errors.ts";
 import { PlaylistDocumentSchema, ReorderPlanSchema } from "../../src/schemas.ts";
@@ -8,6 +10,7 @@ import {
   createMovementPlan,
   simulateMovementPlan,
 } from "../../src/spotify/reorder.ts";
+import { loadPlaylistSnapshot, loadReorderPlan } from "../../src/storage/snapshots.ts";
 
 async function loadFixtures() {
   const rawPlaylist = JSON.parse(
@@ -167,4 +170,26 @@ test("supports desiredTrackIds and rejects invalid permutations", () => {
       }),
     /not a 1:1 permutation/,
   );
+});
+
+test("loads snapshots and reorder plans with self-healing schema fixCommand on invalid JSON shape", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "curate-snap-unit-"));
+  try {
+    const snap = await loadPlaylistSnapshot("fixtures/demo-playlist.json");
+    assert.equal(snap.playlist.id, "demo-playlist");
+    assert.equal(snap.items[0]?.trackId, "demo-a");
+
+    const plan = await loadReorderPlan("fixtures/demo-order.json");
+    assert.equal(plan.playlistId, "demo-playlist");
+
+    const badPlan = join(dir, "bad.json");
+    await writeFile(badPlan, JSON.stringify({ desiredOrder: [0] }));
+    await assert.rejects(
+      () => loadReorderPlan(badPlan),
+      (err: { code?: string; fixCommand?: string }) =>
+        err.code === "VALIDATION_ERROR" && err.fixCommand === "spotify-curate schema reorder-plan",
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { ZodError } from "zod";
 import { compilePlaylistAnalysis } from "../../analyzer/compile.ts";
 import { resolveCollectors } from "../../collectors/registry.ts";
 import type { AlbumEntity, ArtistEntity } from "../../collectors/types.ts";
@@ -12,6 +14,8 @@ import {
 } from "../../harness/collector.ts";
 import {
   type AnalysisPack,
+  type BatchPatchEntry,
+  BatchPatchEntrySchema,
   type PlaylistDocument,
   type TrackPatch,
   TrackPatchSchema,
@@ -151,11 +155,16 @@ export async function workflowAnalyze(params: {
   nextActions: string[];
 }> {
   const repo = params.repo ?? createMusicRepository();
-  const playlist = await resolveTarget(params.target, params.sourcePath);
+  const effectiveSourcePath =
+    params.sourcePath ||
+    (params.target.toLowerCase().endsWith(".json") && existsSync(resolve(params.target))
+      ? params.target
+      : undefined);
+  const playlist = await resolveTarget(params.target, effectiveSourcePath);
   if (params.enrich) {
     await workflowEnrich({
       target: params.target,
-      sourcePath: params.sourcePath,
+      sourcePath: effectiveSourcePath,
       playlist,
       sourcesSpec: params.sourcesSpec,
       refresh: params.refresh,
@@ -185,9 +194,9 @@ export async function workflowAnalyze(params: {
   });
 
   const snapshotPath =
-    params.enrich && !params.sourcePath
+    params.enrich && !effectiveSourcePath
       ? await writeJsonFile(defaultSnapshotPath(playlist.playlist.id), playlist)
-      : params.sourcePath;
+      : effectiveSourcePath;
   const analysisPath = params.outputPath
     ? await writeJsonFile(params.outputPath, analysis)
     : params.enrich
@@ -209,11 +218,14 @@ export async function workflowAnalyze(params: {
     );
   }
   if (analysis.manifest.unresolvedConflicts > 0 && unresolvedArtistTags.size === 0) {
-    nextActions.push("spotify-curate patch <TRACK_ID> --tags <tag1,tag2> --reason <text>");
+    const firstConflictId =
+      analysis.conflicts.find((c) => !c.autoPatched && c.trackId)?.trackId || "<TRACK_ID>";
+    nextActions.push(`spotify-curate patch ${firstConflictId} --tags <tag1,tag2> --reason <text>`);
   }
   const sourceFlag = snapshotPath ? ` --source ${snapshotPath}` : "";
   nextActions.push(
-    `spotify-curate reorder ${playlist.playlist.id}${sourceFlag} --order <PLAN> --view final`,
+    "spotify-curate schema reorder-plan",
+    `spotify-curate reorder ${playlist.playlist.id}${sourceFlag} --order <PLAN>`,
     `spotify-curate create-playlist --name <NAME> --source ${snapshotPath || "<SNAPSHOT>"} --order <PLAN>`,
   );
 
@@ -264,43 +276,57 @@ export async function workflowPatch(params: {
   return { patch: merged };
 }
 
-interface BatchPatchEntry {
-  trackId?: string;
-  id?: string;
-  scope?: "track" | "artist" | "album";
-  tags?: string[];
-  culturalTags?: string[];
-  year?: number;
-  summary?: string;
-  reason?: string;
-  source?: "user" | "llm";
-}
-
 async function readPatchBatchInput(fromPath: string): Promise<BatchPatchEntry[]> {
-  if (fromPath !== "-") {
-    const raw = (await readFile(resolve(fromPath), "utf8")).trim();
-    if (!raw) return [];
-    if (raw.startsWith("[")) {
-      return (await readJsonFile<BatchPatchEntry[]>(fromPath)) || [];
+  let rawEntries: unknown[];
+  try {
+    if (fromPath !== "-") {
+      const raw = (await readFile(resolve(fromPath), "utf8")).trim();
+      if (!raw) return [];
+      rawEntries = raw.startsWith("[")
+        ? ((await readJsonFile<unknown[]>(fromPath)) ?? [])
+        : raw
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) => JSON.parse(line) as unknown);
+    } else {
+      const chunks: Buffer[] = [];
+      for await (const chunk of process.stdin) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      }
+      const text = Buffer.concat(chunks).toString("utf8").trim();
+      if (!text) return [];
+      rawEntries = text.startsWith("[")
+        ? (JSON.parse(text) as unknown[])
+        : text
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) => JSON.parse(line) as unknown);
     }
-    return raw
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as BatchPatchEntry);
+    return rawEntries.map((item) => BatchPatchEntrySchema.parse(item));
+  } catch (error) {
+    if (error instanceof ZodError) {
+      const detail = error.issues
+        .map((issue) => `${issue.path.join(".") || "entry"}: ${issue.message}`)
+        .join("; ");
+      throw new CliError({
+        code: "VALIDATION_ERROR",
+        message: detail || "Invalid patch batch entry.",
+        exitCode: EXIT_CODES.VALIDATION,
+        fixCommand: "spotify-curate schema patch-batch",
+      });
+    }
+    if (error instanceof SyntaxError) {
+      throw new CliError({
+        code: "VALIDATION_ERROR",
+        message: `Invalid JSON in patch batch: ${error.message}`,
+        exitCode: EXIT_CODES.VALIDATION,
+        fixCommand: "spotify-curate schema patch-batch",
+      });
+    }
+    throw error;
   }
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-  }
-  const text = Buffer.concat(chunks).toString("utf8").trim();
-  if (!text) return [];
-  if (text.startsWith("[")) return JSON.parse(text) as BatchPatchEntry[];
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as BatchPatchEntry);
 }
 
 export async function workflowPatchBatch(params: {

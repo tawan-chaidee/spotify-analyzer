@@ -19,10 +19,19 @@ export const authCommand = defineCommand({
       async run({ args }) {
         await executeAction(args, undefined, async () => {
           const status = await workflowAuthStatus();
-          emitSuccess(args, { session: status }, () =>
-            status.connected
-              ? `Connected (client ${status.clientId}, expires ${status.expiresAt})`
-              : `Not connected (${status.configPath})`,
+          const nextActions = status.connected
+            ? ["spotify-curate playlists", "spotify-curate analyze top:6m --enrich"]
+            : ["spotify-curate auth login --client-id <CLIENT_ID>"];
+          const setupHint = status.connected
+            ? undefined
+            : "Create a Spotify Developer app (https://developer.spotify.com/dashboard) with Redirect URI http://127.0.0.1:43821/callback.";
+          emitSuccess(
+            args,
+            { session: status, ...(setupHint ? { setupHint } : {}), nextActions },
+            () =>
+              status.connected
+                ? `Connected (client ${status.clientId}, expires ${status.expiresAt})`
+                : `Not connected (${status.configPath}). ${setupHint} Run: spotify-curate auth login --client-id <CLIENT_ID>`,
           );
         });
       },
@@ -50,7 +59,7 @@ export const authCommand = defineCommand({
           });
           emitSuccess(
             args,
-            { session: summary },
+            { session: summary, nextActions: ["spotify-curate playlists"] },
             () => `Connected Spotify session (${summary.configPath})`,
           );
         });
@@ -91,16 +100,17 @@ export const inspectCommand = defineCommand({
     ...commonOutputArgs,
     target: {
       type: "positional",
-      required: true,
-      description: "Playlist ID, playlist:<ID>, top:4w|6m|1y, liked, or demo",
+      required: false,
+      description:
+        "Playlist ID/URL, top:4w|6m|1y, liked, or snapshot .json (optional with --source)",
     },
     source: { type: "string", alias: "s", description: "Read from local snapshot JSON file" },
     output: { type: "string", alias: "o", description: "Write normalized snapshot JSON to file" },
     limit: { type: "string", alias: "l", description: "Max tracks for top/liked targets" },
   },
   async run({ args }) {
-    const target = String(args.target);
-    await executeAction(args, target, async () => {
+    const target = String(args.target || "");
+    await executeAction(args, target || undefined, async () => {
       const res = await workflowInspect({
         target,
         sourcePath: args.source,

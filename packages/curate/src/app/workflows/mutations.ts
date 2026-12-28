@@ -213,6 +213,12 @@ export async function workflowReorder(params: {
       ),
       after: snapshotOrderMetrics(playlist, movement.desiredOrder, cachedTracks),
     };
+    const nextActions = params.sourcePath
+      ? [
+          `spotify-curate create-playlist --name ${shellQuote(`${playlist.playlist.name} (Curated)`)} --source ${shellQuote(params.sourcePath)} --order ${shellQuote(params.orderPath)}`,
+          `${dryRunCommand} --yes --confirm ${confirmToken}`,
+        ]
+      : [`${dryRunCommand} --yes --confirm ${confirmToken}`];
     return {
       dryRun: true as const,
       playlist: playlist.playlist,
@@ -222,7 +228,7 @@ export async function workflowReorder(params: {
       orderDiff,
       confirmToken,
       view: params.view || "moves",
-      nextActions: params.sourcePath ? [] : [`${dryRunCommand} --yes --confirm ${confirmToken}`],
+      nextActions,
     };
   }
 

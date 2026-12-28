@@ -6,7 +6,7 @@ import {
   searchSpotifyCatalog,
   type UserPlaylistSummary,
 } from "../../spotify/client.ts";
-import { writeJsonFile } from "../../storage/snapshots.ts";
+import { defaultSnapshotPath, writeJsonFile } from "../../storage/snapshots.ts";
 import { resolveTarget } from "./shared.ts";
 
 export async function workflowAuthStatus(): Promise<SessionSummary> {
@@ -32,8 +32,9 @@ export async function workflowPlaylists(params: { limit?: number }): Promise<{
     playlists,
     virtualTargets: ["top:4w", "top:6m", "top:1y", "liked"],
     nextActions: [
-      `spotify-curate inspect ${firstId} --output .spotify-reorder/snapshots/${firstId}.json`,
-      "spotify-curate inspect top:6m --output .spotify-reorder/snapshots/top-6m.json",
+      `spotify-curate analyze ${firstId} --enrich`,
+      `spotify-curate inspect ${firstId} --output ${defaultSnapshotPath(firstId)}`,
+      "spotify-curate analyze top:6m --enrich",
     ],
   };
 }
