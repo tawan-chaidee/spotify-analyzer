@@ -1,6 +1,6 @@
 # Architecture
 
-Last verified: 2026-12-25 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
+Last verified: 2026-12-29 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
 
 ## Monorepo & Shared Core
 
@@ -11,6 +11,27 @@ The repository is an npm workspaces monorepo with three packages:
 | `packages/core` (`@spotify-suite/core`) | Browser + Node 22+ | Web Crypto PKCE helpers, Spotify URL constants, and `createSpotifyHttp` transport |
 | `apps/web` (`@spotify-suite/web`) | Browser (Cloudflare Workers static assets) | Production Svelte 5 listening & playlist explorer |
 | `packages/curate` (`spotify-curate` / `music-curator`) | Node 22+ CLI + Agent Skill | Local-first, agent-ready playlist analysis & rollback-safe curation harness ([architecture](../packages/curate/docs/system-architecture.md)) |
+
+```text
+                       ┌──────────────────────────────────────┐
+                       │         @spotify-suite/core          │
+                       │  Web Crypto PKCE · Spotify HTTP · URL │
+                       └──────────┬────────────────┬──────────┘
+                                  │                │
+          ┌───────────────────────▼──┐          ┌──▼────────────────────────────┐
+          │   apps/web (Production)  │          │ packages/curate (Active)      │
+          │ Svelte 5 · Vite · Static │          │ Agent-First CLI · SKILL.md    │
+          │ Charts · Exports · Share │          │ Enrich · Analyze · Safe Write │
+          └──────────────────────────┘          └───────────────────────────────┘
+```
+
+### Engineering Highlights
+
+- **Shared Browser + Node Core (`packages/core`):** Zero-dependency Web Crypto PKCE (S256) and origin-pinned `createSpotifyHttp` (`401` refresh retry, `429` backoff).
+- **Deterministic Context Harness (`packages/curate`):** Parallel per-host collectors with `429` circuit-breaker, atomic concurrency-safe 30-day cache (XDG data dir) + scoped patch overlay, Medallion compiler (`ref → silver → gold`), and multi-script TF-IDF + chorus extraction.
+- **Self-Contained Auditable Skill (`skills/spotify-curate/`):** Unminified single-file ESM bundle (`scripts/spotify-curate.mjs`, built via `npm run build:skill`) verified on every PR by a SHA-256 hash-match test and an isolated zero-`node_modules` smoke test, plus live Zod v4 `schema` introspection (`z.toJSONSchema`).
+- **Non-Destructive Transactional Writes:** LIS + contiguous block moves with cryptographic `--confirm <token>` gates, Spotify `snapshot_id` locking, audio-aware `orderDiff`, pre-write backups, and post-write verification.
+- **Hardened CI/CD & Observability:** **115 automated CI tests** (`core` 4, `web` 63 Vitest + 19 Playwright E2E/visual, `curate` 29 unit/integration/bundle) with coverage ratchet floors, live Step Summary reports, `npm audit` gate, SHA-pinned Actions, Dependabot, PR-protected `main`, post-deploy live smoke checks, and Grafana Cloud Synthetic Monitoring + **4 opt-in live multi-turn LLM journeys** (`npm run eval:agent`).
 
 ## Web System Context (`apps/web`)
 
