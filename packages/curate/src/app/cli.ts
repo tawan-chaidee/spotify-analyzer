@@ -19,6 +19,7 @@ import {
   reorderCommand,
   restoreCommand,
 } from "./commands/mutations.ts";
+import { schemaCommand } from "./commands/schema.ts";
 
 setDefaultResultOrder("ipv4first");
 installEpipeGuard();
@@ -60,6 +61,7 @@ const main = defineCommand({
     "edit-playlist": editPlaylistCommand,
     reorder: reorderCommand,
     restore: restoreCommand,
+    schema: schemaCommand,
   },
 });
 

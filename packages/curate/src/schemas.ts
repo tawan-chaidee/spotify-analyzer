@@ -31,9 +31,16 @@ export const RawPlaylistItemSchema = z
   })
   .transform((item) => {
     const resolvedArtists = item.artistNames?.length ? item.artistNames : (item.artists ?? []);
+    const inferredTrackId =
+      item.trackId ||
+      (item.uri.startsWith("spotify:track:")
+        ? item.uri.slice("spotify:track:".length)
+        : item.uri.startsWith("spotify:episode:")
+          ? item.uri.slice("spotify:episode:".length)
+          : "");
     return {
       position: item.position,
-      trackId: item.trackId,
+      trackId: inferredTrackId,
       uri: item.uri,
       type: item.type,
       name: item.name,
@@ -111,11 +118,26 @@ export type PlaylistDocument = z.output<typeof PlaylistDocumentSchema>;
 
 export const ReorderPlanSchema = z
   .object({
-    schemaVersion: z.literal(1),
-    playlistId: z.string().min(1),
-    baseSnapshotId: z.string().min(1).optional(),
-    desiredOrder: z.array(z.number().int().nonnegative()).optional(),
-    desiredTrackIds: z.array(z.string().min(1)).optional(),
+    schemaVersion: z.literal(1).describe("Must be literal integer 1."),
+    playlistId: z
+      .string()
+      .min(1)
+      .describe("Target playlist.id matching the inspected/analyzed playlist."),
+    baseSnapshotId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Optional playlist.snapshotId optimistic concurrency lock."),
+    desiredOrder: z
+      .array(z.number().int().nonnegative())
+      .optional()
+      .describe(
+        "1:1 permutation of 0-based original track positions (e.g. [1, 0, 2]). Handles duplicate tracks.",
+      ),
+    desiredTrackIds: z
+      .array(z.string().min(1))
+      .optional()
+      .describe("1:1 permutation of trackId values (or spotify:track:<id> URIs)."),
   })
   .superRefine((plan, ctx) => {
     if (!plan.desiredOrder && !plan.desiredTrackIds) {
@@ -127,6 +149,32 @@ export const ReorderPlanSchema = z
   });
 
 export type ReorderPlan = z.output<typeof ReorderPlanSchema>;
+
+export const BatchPatchEntrySchema = z
+  .object({
+    trackId: z.string().min(1).optional().describe("Target track, artist, or album ID."),
+    id: z.string().min(1).optional().describe("Alias for trackId when patching artists or albums."),
+    scope: z
+      .enum(["track", "artist", "album"])
+      .optional()
+      .describe("Entity scope (defaults to --scope flag or 'track')."),
+    tags: z.array(z.string()).optional().describe("Override genre/scene tags."),
+    culturalTags: z.array(z.string()).optional().describe("Cultural or scene tags."),
+    year: z.number().int().min(1900).max(2100).optional().describe("Override release year (YYYY)."),
+    summary: z.string().optional().describe("1-2 sentence vibe or cultural summary."),
+    reason: z.string().optional().describe("Reason for applying this override."),
+    source: z.enum(["user", "llm"]).optional().describe("Author of the override."),
+  })
+  .superRefine((entry, ctx) => {
+    if (!entry.trackId && !entry.id) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Each patch entry must include trackId (or id).",
+      });
+    }
+  });
+
+export type BatchPatchEntry = z.output<typeof BatchPatchEntrySchema>;
 
 export const ConfidenceSchema = z.enum(["high", "medium-high", "medium", "low"]);
 export type Confidence = z.output<typeof ConfidenceSchema>;

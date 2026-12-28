@@ -32,8 +32,9 @@ export const enrichCommand = defineCommand({
     ...commonOutputArgs,
     target: {
       type: "positional",
-      required: true,
-      description: "Playlist ID, top:4w|6m|1y, liked, or demo",
+      required: false,
+      description:
+        "Playlist ID/URL, top:4w|6m|1y, liked, or snapshot .json (optional with --source)",
     },
     source: { type: "string", alias: "s", description: "Local snapshot JSON" },
     sources: {
@@ -52,8 +53,8 @@ export const enrichCommand = defineCommand({
     refresh: { type: "boolean", description: "Ignore 30-day cache TTL" },
   },
   async run({ args }) {
-    const target = String(args.target);
-    await executeAction(args, target, async () => {
+    const target = String(args.target || "");
+    await executeAction(args, target || undefined, async () => {
       const progressMode = args.quiet
         ? "none"
         : (parseEnumFlag(
@@ -122,8 +123,9 @@ export const analyzeCommand = defineCommand({
     ...commonOutputArgs,
     target: {
       type: "positional",
-      required: true,
-      description: "Playlist ID, top:4w|6m|1y, liked, or demo",
+      required: false,
+      description:
+        "Playlist ID/URL, top:4w|6m|1y, liked, or snapshot .json (optional with --source)",
     },
     source: { type: "string", alias: "s", description: "Local snapshot JSON" },
     output: { type: "string", alias: "o", description: "Write AnalysisPack JSON to file" },
@@ -146,8 +148,8 @@ export const analyzeCommand = defineCommand({
     },
   },
   async run({ args }) {
-    const target = String(args.target);
-    await executeAction(args, target, async () => {
+    const target = String(args.target || "");
+    await executeAction(args, target || undefined, async () => {
       const progressMode = args.quiet
         ? "none"
         : (parseEnumFlag(
@@ -274,7 +276,8 @@ export const patchCommand = defineCommand({
     trackId: { type: "positional", required: false, description: "Spotify track/artist/album ID" },
     from: {
       type: "string",
-      description: "Batch patch JSON array or NDJSON file path (or `-` for stdin)",
+      description:
+        "Batch patch JSON array or NDJSON file path (or `-` for stdin); run `schema patch-batch`",
     },
     scope: {
       type: "string",

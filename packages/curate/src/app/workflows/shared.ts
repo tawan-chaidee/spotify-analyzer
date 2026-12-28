@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import type { PlaylistDocument } from "../../schemas.ts";
 import { inspectSpotifyTarget, reorderPlaylistItems } from "../../spotify/client.ts";
 import type { MovementPlan } from "../../spotify/reorder.ts";
@@ -91,7 +93,11 @@ export async function resolveTarget(
   limit?: number,
 ): Promise<PlaylistDocument> {
   if (sourcePath) return loadPlaylistSnapshot(sourcePath);
-  const normalized = normalizePlaylistTarget(target);
+  const trimmedTarget = String(target || "").trim();
+  if (trimmedTarget.toLowerCase().endsWith(".json") && existsSync(resolve(trimmedTarget))) {
+    return loadPlaylistSnapshot(trimmedTarget);
+  }
+  const normalized = normalizePlaylistTarget(trimmedTarget);
   if (!normalized || normalized === "demo") {
     throw new CliError({
       code: "MISSING_SOURCE",
