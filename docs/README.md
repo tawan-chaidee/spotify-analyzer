@@ -1,6 +1,6 @@
 # Documentation Guide
 
-Last verified: 2026-12-25 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
+Last verified: 2026-12-29 · Monorepo (`@spotify-suite/web` 0.5.2 · `@spotify-suite/core` 0.1.0 · `spotify-curate` 0.2.0)
 
 Start with the document that matches the area being changed.
 
@@ -18,12 +18,12 @@ Start with the document that matches the area being changed.
 
 ## Architecture in one paragraph
 
-`@spotify-suite/core` provides runtime-agnostic Spotify PKCE OAuth helpers (Web Crypto) and a host-pinned HTTP transport shared by both applications. In `apps/web`, the browser performs PKCE login, stores tokens locally, calls Spotify Web API directly, and renders Svelte 5 views served as static assets by Cloudflare Workers. In `packages/curate` (`music-curator`), a local Node.js CLI enriches tracks/albums/artists from public music sources, compiles compact Medallion `AnalysisPack` outputs, and executes dry-run-first, `--confirm`-gated playlist mutations behind a slim `SKILL.md`.
+`@spotify-suite/core` provides runtime-agnostic Spotify PKCE OAuth helpers (Web Crypto) and a host-pinned HTTP transport shared by both applications. In `apps/web`, the browser performs PKCE login, stores tokens locally, calls Spotify Web API directly, and renders Svelte 5 views served by Cloudflare Workers (with a thin D1 `/api/share` store for opt-in short `/s/:id` links). In `packages/curate` (`music-curator`), a local Node.js CLI enriches tracks/albums/artists from public music sources, compiles compact Medallion `AnalysisPack` outputs, and executes dry-run-first, `--confirm`-gated playlist mutations behind a slim `SKILL.md`.
 
 ## Validation
 
 ```text
-npm run verify                             Full monorepo verification (build core + 92 automated tests)
+npm run verify                             Full monorepo verification (build core + 96 automated tests)
 npm -w @spotify-suite/web run test:e2e     Playwright OAuth, dashboard, playlists, exports & visual tests
 npm run eval:agent                         Opt-in live multi-turn DeepSeek agent evals (4 journeys)
 ```
@@ -33,7 +33,7 @@ Current automated coverage:
 ```text
  4 core unit tests         (packages/core — PKCE + HTTP transport)
 63 web unit/component tests (apps/web — Vitest)
-25 curate unit + E2E tests (packages/curate — Node test runner + local mock HTTP server)
+29 curate unit/integration tests (packages/curate — Node test runner, mock HTTP server, SHA-256 skill bundle)
 19 Playwright E2E specs    (apps/web — desktop & mobile visual baselines)
  4 live agent journeys     (packages/curate/evals — opt-in DeepSeek multi-turn evals)
 ```
