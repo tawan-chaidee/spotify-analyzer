@@ -1,6 +1,6 @@
 # Spotify Top Explorer & Music Curator
 
-An ad-free, zero-backend Spotify stats & playlist exporter (**Svelte 5** on Cloudflare Workers) paired with a local-first AI agent skill (**`spotify-curate`**) for analyzing and safely reordering playlists.
+An ad-free Spotify stats & playlist exporter (**Svelte 5** on Cloudflare Workers, browser-direct PKCE) paired with a local-first AI agent skill (**`spotify-curate`**) for analyzing and safely reordering playlists.
 
 [![CI](https://github.com/tawan-chaidee/spotify-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/tawan-chaidee/spotify-analyzer/actions/workflows/ci.yml)
 [![Live Web App](https://img.shields.io/badge/Live_Web_App-Cloudflare_Workers-F38020?logo=cloudflare&logoColor=white)](https://spotify-analyzer.tawan-jhaidee.workers.dev/)
@@ -10,11 +10,11 @@ An ad-free, zero-backend Spotify stats & playlist exporter (**Svelte 5** on Clou
 
 ## 1. Spotify Top Explorer (`apps/web`)
 
-Live at [**spotify-analyzer.tawan-jhaidee.workers.dev**](https://spotify-analyzer.tawan-jhaidee.workers.dev/) — an ad-free, browser-only alternative to Stats for Spotify, stats.fm, and Receiptify.
+Live at [**spotify-analyzer.tawan-jhaidee.workers.dev**](https://spotify-analyzer.tawan-jhaidee.workers.dev/) — an ad-free alternative to Stats for Spotify, stats.fm, and Receiptify where Spotify tokens never leave your browser.
 
-- **Multi-range insights:** Top 50 tracks, top artists, and inferred album rankings across 4 weeks, 6 months, and 1 year.
+- **Multi-range insights & instant search:** Top 50 tracks, top artists, and inferred album rankings across 4 weeks, 6 months, and 1 year with zero-dep hybrid search.
 - **1-click export + copy:** Download and copy clean CSV/JSON for listening history or playlists—ready for spreadsheets or LLMs.
-- **No-login share links:** Compressed URL-fragment snapshots anyone can view without connecting Spotify.
+- **No-login share links:** Short `/s/:id` links backed by Cloudflare D1 (SHA-256 deduplicated, auto-expiring) with compressed URL-fragment fallback.
 
 <table>
   <tr>
@@ -60,6 +60,6 @@ npm run dev:web                         # Web app live → http://127.0.0.1:8000
 npm run verify                          # Build core + run all unit & integration tests
 ```
 
-**Privacy:** Both apps use PKCE with a public BYO Spotify Client ID (no Client Secret, no custom backend).
+**Privacy:** Both apps use PKCE with a public BYO Spotify Client ID (no Client Secret; tokens stay on your device and never touch Cloudflare).
 
 **Docs:** [Architecture & Engineering](docs/architecture.md) · [Web Guide](docs/README.md) · [Deployment & CI](docs/deployment.md) · [Curate CLI](packages/curate/README.md)
