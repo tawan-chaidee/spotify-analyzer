@@ -68,4 +68,4 @@ spotify-curate restore PLAYLIST --backup FILE [--source FILE] [--yes --confirm T
 
 ## Using With AI Coding Tools
 
-The package includes [`.agents/skills/spotify-curate/SKILL.md`](.agents/skills/spotify-curate/SKILL.md) (symlinked at the monorepo root `.agents/skills/spotify-curate`). Piped CLI calls emit structured JSON (`ok`, `nextActions`, `error.fixCommand`) on `stdout` with semantic exit codes (`0–5`), keeping progress bars / NDJSON events on `stderr`.
+The package includes [`skills/spotify-curate/SKILL.md`](../../skills/spotify-curate/SKILL.md) (symlinked at the monorepo root `.agents/skills/spotify-curate`). Piped CLI calls emit structured JSON (`ok`, `nextActions`, `error.fixCommand`) on `stdout` with semantic exit codes (`0–5`), keeping progress bars / NDJSON events on `stderr`.

@@ -11,7 +11,11 @@ export function sessionFilePath(): string {
 }
 
 export function dataRootDir(): string {
-  return resolve(process.env.SPOTIFY_REORDER_DATA_DIR || ".spotify-reorder");
+  if (process.env.SPOTIFY_REORDER_DATA_DIR) {
+    return resolve(process.env.SPOTIFY_REORDER_DATA_DIR);
+  }
+  const base = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
+  return join(base, "spotify-curate");
 }
 
 export function cacheScopeDir(scope: CacheScope): string {

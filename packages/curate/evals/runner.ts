@@ -24,7 +24,7 @@ const TRIALS =
     ? Math.max(1, Number(process.argv[trialsFlagIdx + 1]) || 1)
     : 1;
 
-const SKILL_MD = await readFile(resolve(".agents/skills/spotify-curate/SKILL.md"), "utf8");
+const SKILL_MD = await readFile(resolve("../../skills/spotify-curate/SKILL.md"), "utf8");
 const AGENTS_MD = await readFile(resolve("AGENTS.md"), "utf8");
 
 interface ToolCall {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { setDefaultResultOrder } from "node:dns";
-import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { defineCommand, runMain } from "citty";
 import { installEpipeGuard } from "../harness/cli.ts";
 import { analyzeCommand, cacheCommand, enrichCommand, patchCommand } from "./commands/curation.ts";
@@ -23,13 +23,25 @@ import {
 setDefaultResultOrder("ipv4first");
 installEpipeGuard();
 
-const require = createRequire(import.meta.url);
-const pkg = require("../../package.json") as { version?: string };
+declare const __CURATE_VERSION__: string | undefined;
+
+function resolveCliVersion(): string {
+  if (typeof __CURATE_VERSION__ === "string" && __CURATE_VERSION__.length > 0) {
+    return __CURATE_VERSION__;
+  }
+  try {
+    const raw = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
+    const pkg = JSON.parse(raw) as { version?: string };
+    return pkg.version || "0.2.0";
+  } catch {
+    return "0.2.0";
+  }
+}
 
 const main = defineCommand({
   meta: {
     name: "spotify-curate",
-    version: pkg.version || "0.2.0",
+    version: resolveCliVersion(),
     description:
       "Agent-first CLI and deterministic context harness for AI-assisted Spotify playlist curation.",
   },
