@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://spotify-analyzer.tawan-jhaidee.workers.dev/sitemap.xml
